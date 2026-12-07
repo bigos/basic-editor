@@ -61,7 +61,7 @@
   (alexandria:read-file-into-string (file-single-line-one-character-no-newline-fname)))
 
 (defun file-single-line-one-character-with-newline-fname ()
-  (merge-pathnames "tests/example_texts/single_line_one_character_with_newline.txt"
+  (merge-pathnames "tests/example_texts/single_line_one_character_with-newline.txt"
                    (asdf:system-source-directory :basic-editor/tests)))
 
 (defun file-single-line-one-character-with-newline-content ()
@@ -132,17 +132,17 @@
 (test first-resizing
   "test resizing"
   (let ((experimental-window (main :testing t)))
-    (is (null (width experimental-window)))
-    (is (null (height experimental-window)))
+    (is (null (be::width experimental-window)))
+    (is (null (be::height experimental-window)))
     (process-event experimental-window :resize '(110 120))
-    (is (= 110 (width experimental-window)))
-    (is (= 120 (height experimental-window)))
+    (is (= 110 (be::width experimental-window)))
+    (is (= 120 (be::height experimental-window)))
     (process-event experimental-window :resize '(370 750))
-    (is (= 370 (width experimental-window)))
-    (is (= 750 (height experimental-window)))
+    (is (= 370 (be::width experimental-window)))
+    (is (= 750 (be::height experimental-window)))
     (process-event experimental-window :resize '(700 500))
-    (is (= 700 (width experimental-window)))
-    (is (= 500 (height experimental-window)))))
+    (is (= 700 (be::width experimental-window)))
+    (is (= 500 (be::height experimental-window)))))
 
 (in-suite basic-editor-text-scrolling)
 
@@ -157,8 +157,8 @@
     (be::adding-children model)
 
     (process-event experimental-window :resize '(710 420))
-    (is (= 710 (width experimental-window)))
-    (is (= 420 (height experimental-window)))
+    (is (= 710 (be::width experimental-window)))
+    (is (= 420 (be::height experimental-window)))
     (is (= 0 (first-line (view-port model))))
     (is (= 0 (first-column (view-port model))))
     (is (eq 'boxes:node-down (type-of (be::world model))))
