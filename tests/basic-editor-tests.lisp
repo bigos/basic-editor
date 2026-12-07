@@ -76,7 +76,7 @@
     (&body)))
 
 (def-fixture prepare-text-no-window (text)
-  (let* ((model (make-instance 'basic-editor-model)))
+  (let* ((model (make-instance 'be::basic-editor-model)))
     (setf (be::text model) text)
     (setf (be::world model) (boxes:make-node-down 0 0 600 400 "#cccccc88"))
     (be::reload-text-structure model)
