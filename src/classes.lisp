@@ -60,12 +60,3 @@
    (current-file :documentation "A cons used in open-file and other file dialogs.")
    (wrap-at-column :std 80
                    :documentation "Column threshold when wrapping text.")))
-
-(defmethod initialize-instance :after ((model basic-editor-model) &key)
-  (unless (slot-boundp model 'text-structure)
-    (setf (slot-value model 'text-structure) (make-instance 'text-structure)))
-  (unless (slot-boundp model 'cursor)
-    (setf (slot-value model 'cursor)
-          (make-instance 'cursor :row 0 :col 0 :text-position 0)))
-  (unless (slot-boundp model 'view-port)
-    (setf (slot-value model 'view-port) (make-instance 'view-port))))
