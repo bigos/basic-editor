@@ -99,5 +99,5 @@
       (otherwise
        (unless (eq event :key-released)
          (warn "not handled event ~S ~S" event args)))))
-
-  (gui-window:redraw-canvas lisp-window (format nil "EVENT_~A" event)))
+  (unless (eq *environment* :testing)
+    (gui-window:redraw-canvas lisp-window (format nil "EVENT_~A" event))))
