@@ -3,117 +3,100 @@
 (in-package #:basic-editor)
 
 ;;; events =====================================================================
+
+(defun %find-character-under-mouse (model)
+  (let ((container (the-container model)))
+    (when container
+      (let* ((children (boxes:children container))
+             (first-child-found (find-if #'boxes:mouse-over-p children))
+             (candidate (or first-child-found
+                            (when (and children (first children))
+                              (find-if #'boxes:mouse-over-p
+                                       (boxes:children (first children)))))))
+        (when (and candidate (typep candidate 'basic-editor-character))
+          candidate)))))
+
+(defun %handle-menu-simple (lisp-window action)
+  (let ((model *basic-editor-model*))
+    (cond
+      ((equalp action "new")
+       (format t "menu selected new~%")
+       (new-file model))
+      ((equalp action "open")
+       (format t "menu selected open~%")
+       (gui-window-gtk:present-file-open-dialog))
+      ((equalp action "save-as")
+       (format t "menu selected save-as~%")
+       (file-save-selector))
+      ((equalp action "quit")
+       (format t "menu selected quit~%")
+       (gui-window-gtk:close-all-windows-and-quit))
+      ((equalp action "toggle-line-numbers")
+       (line-numbers-toggle model))
+      ((equalp action "about")
+       (format t "menu selected about~%")
+       (gui-window-gtk:present-about-dialog (about-dialog)))
+      (t
+       (format t "unhandled menu action ~S~%" action)))
+    (gui-window:steal-focus lisp-window)))
+
 (defmethod process-event ((lisp-window basic-editor-window) event &rest args)
-  (unless (member event '(:timeout :motion))
-    ;; (unless (eq *environment* :testing) (warn "event ~S ~S" event args))
-    )
-  (case event
-    (:timeout
-     ;; do nothing yet
-     )
-    ((:motion :motion-enter)
-     ;; we use simple case with one window so we ignore the window argument
-     (destructuring-bind ((x y)) args
-       (setf (mouse-position *basic-editor-model*) (cons x y))
-       (gui-app:mouse-motion-enter lisp-window x y)))
-    (:motion-leave
-     (gui-app:mouse-motion-leave))
-    (:focus-enter)
-    (:focus-leave)
-    (:pressed
-     (destructuring-bind ((button x y)) args
-       (gui-app:mouse-button-pressed button)
-       (warn "mouse state ~S ~S" (gui-app:mouse-button gui-app:*lisp-app*) (list button x y))
-       (let*
-           ((children (~> (the-container *basic-editor-model*)
-                          boxes:children))
-            (first-child-found
-              (car (loop for c in children
-                         when (boxes:mouse-over-p c)
-                           collect c)))
-            (char-child-found nil))
-         (warn "model world children under mouse ~S"
-               first-child-found)
-         ;; TODO we need overhaul of finding widgets
-
-         (if (and children
-                  (null first-child-found))
-                                        ;then
-          (let* ((grandchildren (children (first children)))
-                 (first-grandchild-found
-                   (car (loop for c in grandchildren
-                              when (boxes:mouse-over-p c)
-                                collect c))))
-            (setf char-child-found first-grandchild-found))
-                                        ;else
-          (progn
-            (setf char-child-found first-child-found)))
-
-         (when (and char-child-found
-                    (typep char-child-found 'basic-editor-character))
-           (warn "clicked ready to move cursor ~S" char-child-found)
-           (move-cursor-to *basic-editor-model*
-                           (row char-child-found)
-                           (col char-child-found))))))
-    (:released
-               (destructuring-bind ((button x y)) args
-                 (gui-app:mouse-button-released button)
-                 (warn "mouse state released ~S ~S" (gui-app:mouse-button gui-app:*lisp-app*) (list button x y))))
-    (:scroll)
-    (:resize
-          ;; on resize move cursor to corresponding file position
-     (destructuring-bind ((w h)) args
-       (gui-window:window-resize w h lisp-window)
-       (setf (width lisp-window) w
-             (height lisp-window) h)
-       (let ((model *basic-editor-model*))
+  (let ((model *basic-editor-model*))
+    (case event
+      (:timeout
+       nil)
+      ((:motion :motion-enter)
+       (destructuring-bind ((x y)) args
+         (setf (mouse-position model) (cons x y))
+         (gui-app:mouse-motion-enter lisp-window x y)))
+      (:motion-leave
+       (gui-app:mouse-motion-leave))
+      (:focus-enter
+       nil)
+      (:focus-leave
+       nil)
+      (:pressed
+       (destructuring-bind ((button x y)) args
+         (gui-app:mouse-button-pressed button)
+         (warn "mouse state ~S ~S"
+               (when gui-app:*lisp-app*
+                 (gui-app:mouse-button gui-app:*lisp-app*))
+               (list button x y))
+         (let ((char-child-found (%find-character-under-mouse model)))
+           (when char-child-found
+             (warn "clicked ready to move cursor ~S" char-child-found)
+             (move-cursor-to model
+                             (row char-child-found)
+                             (col char-child-found))))))
+      (:released
+       (destructuring-bind ((button x y)) args
+         (gui-app:mouse-button-released button)
+         (warn "mouse state released ~S ~S"
+               (when gui-app:*lisp-app*
+                 (gui-app:mouse-button gui-app:*lisp-app*))
+               (list button x y))))
+      (:scroll
+       nil)
+      (:resize
+       (destructuring-bind ((w h)) args
+         (gui-window:window-resize w h lisp-window)
+         (setf (width lisp-window) w
+               (height lisp-window) h)
          (when (world model)
-           (let ((bwidth (calculate-bwidth model)))
-             (when (> bwidth 0)
+           (let ((bwidth (calculate-bwidth model))
+                 (container (the-container model)))
+             (when (and (> bwidth 0) container (width container))
                (setf (wrap-at-column model)
-                     (floor
-                      (/
-                       (width (the-container model))
-                       bwidth)))
-               (reload-text-structure model)))))))
-    (:key-pressed
-          (destructuring-bind ((entered key-name key-code mods)) args
-            ;; example of accessing gtk window object
-            ;; (format t "~&>>> key pressed ~S~%" (list entered key-name key-code mods))
-            (handle-key-pressed entered key-name key-code mods lisp-window)))
-    (:menu-simple
-          (destructuring-bind ((action)) args
-            (cond
-              ;; File
-              ((equalp action "new")
-               (format T "menu selected new~%")
-               (new-file *basic-editor-model*))
-              ((equalp action "open")
-               (format T "menu selected open~%")
-               (gui-window-gtk:present-file-open-dialog))
-              ((equalp action "save-as")
-               (format T "menu selected save-as~%")
-               (file-save-selector))
-              ((equalp action "quit")
-               (format T "menu selected quit~%")
-               (gui-window-gtk:close-all-windows-and-quit))
-              ;; View
-              ((equalp action "toggle-line-numbers")
-               (line-numbers-toggle *basic-editor-model*))
-              ;; Help
-              ((equalp action "about")
-               (format T "menu selected about~%")
-               (gui-window-gtk:present-about-dialog (about-dialog)))
-              (T
-               (format T "unhandled menu action ~S~%" action)))
+                     (floor (/ (width container) bwidth)))
+               (reload-text-structure model))))))
+      (:key-pressed
+       (destructuring-bind ((entered key-name key-code mods)) args
+         (handle-key-pressed entered key-name key-code mods lisp-window)))
+      (:menu-simple
+       (destructuring-bind ((action)) args
+         (%handle-menu-simple lisp-window action)))
+      (otherwise
+       (unless (eq event :key-released)
+         (warn "not handled event ~S ~S" event args)))))
 
-            ;; remember to steal menu focus
-            (gui-window:steal-focus lisp-window)))
-    (otherwise
-     (unless (eq event  :key-released)
-       (warn "not handled event ~S ~S" event args))))
-
-  ;; moving widgets -------------------------
-  ;; (warn "may implement moving widgets in response to actions)
-  ;; redrawing ------------------------------
-  (gui-window:redraw-canvas lisp-window (format  nil "EVENT_~A" event)))
+  (gui-window:redraw-canvas lisp-window (format nil "EVENT_~A" event)))
