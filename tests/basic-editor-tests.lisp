@@ -10,7 +10,8 @@
   (fiveam:run-all-tests))
 
 (defun snapshot (experimental-window &optional log)
-  (gui-drawing:simulate-draw-func experimental-window log))
+  (unless (eq be::*environment* :testing)
+    (gui-drawing:simulate-draw-func experimental-window log)))
 
 (defun load-file-and-model (fname)
   (let ((experimental-window (main :testing t))
