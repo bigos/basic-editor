@@ -3,10 +3,11 @@
 (in-package #:basic-editor)
 
 ;;; key handling ===============================================================
+
 (defun key-handling-f1-help ()
   (warn "------------ F1 Help --------------------")
   (warn "F1 = help")
-  (warn "Ctrl Shift D = interactive debugger")   ; calls it directly, bypassing handle-key-pressed
+  (warn "Ctrl Shift D = interactive debugger")
   (warn "F7 = stats")
   (warn "F8 = debug")
   (warn "F9 = examine model")
@@ -17,159 +18,141 @@
   (warn "Alt-a = about")
   (warn "Alt-w = toggle wrap/trim")
   (warn "Alt-Home = move cursor to first row Home")
-  (warn "Alt-End =  move cursor to last  row End")
+  (warn "Alt-End = move cursor to last row End")
   (warn "Ctrl-p = previous line")
   (warn "Ctrl-n = next line")
   (warn "Ctrl-b = backwards character")
   (warn "Ctrl-f = forwards character")
   (warn "-----------------------------------------"))
 
-(defun handle-key-pressed (entered key-name key-code mods lisp-window)
+(defun %log-key-press (entered key-name key-code mods)
   (alexandria:write-string-into-file
-   (format T "~S~%" (list entered key-name key-code mods))
-   "/tmp/basic-editor-log-key-presses.txt" :if-exists :append
-                                           :if-does-not-exist :create)
+   (format nil "~S~%" (list entered key-name key-code mods))
+   "/tmp/basic-editor-log-key-presses.txt"
+   :if-exists :append
+   :if-does-not-exist :create))
+
+(defun %inspect-model-f9 (model)
+  (warn "examine model ------------------------------")
+  (warn "cursor ~S" (cursor model))
+  (warn "type of text ~S" (type-of (text model)))
+  (warn "file position ~S" (find-cursor-position model))
+  (warn "model text structure ~S" (print-text-stats model))
+  (let* ((vp (view-port model))
+         (container (the-container model)))
+    (warn "view port ~S" (list :view-port-size (and vp (size vp))
+                              :view-port-lines (and vp (lines vp))
+                              :view-port-max-column (and vp (max-column vp))
+                              :view-port-first-line (and vp (first-line vp))
+                              :view-port-first-column (and vp (first-column vp))
+                              :container-width-pixels (and container (boxes:width container))
+                              :container-height-pixels (and container (boxes:height container))
+                              :wrap-at-column (wrap-at-column model)
+                              :current-file (current-file model))))
+  (warn "--------------------------------------------"))
+
+(defun handle-key-pressed (entered key-name key-code mods lisp-window)
+  (%log-key-press entered key-name key-code mods)
   (labels ((match-key (name &optional mod-keys)
              (and (equal key-name name)
                   (equal mods mod-keys))))
-    (let ((model *basic-editor-model*))
+    (let* ((model *basic-editor-model*)
+           (vp (view-port model)))
       (cond
         ((match-key "F1")
          (key-handling-f1-help))
 
         ((match-key "F7")
-         ;; (warn "model stats ------------------------------------------")
-         ;; (warn "TODO - something will go here")
-         )
+         nil)
 
         ((match-key "F8")
-         (break "examine the models ~S" (list lisp-window *basic-editor-model*) ))
+         (break "examine the models ~S" (list lisp-window model)))
 
         ((match-key "F9")
-         (progn
-           (warn "working on F9")
-           (if (slot-boundp model 'text-structure)
-               (progn
-                 (warn "examine model ------------------------------")
-                 (warn "cursor ~S" (~> model cursor))
-                 (warn "type of text ~S" (type-of (text model)))
-                 (warn "file position ~S" (find-cursor-position model))
-                 ;; (warn "text ~S" (sycamore:rope-string (text model)))
-                 (warn "model text structure ~S" (print-text-stats model))
-                 (warn "view port ~S" (list
-                                       :view-port-size
-                                       (size (view-port model))
-                                       :view-port-lines
-                                       (lines (view-port model))
-                                       :view-port-max-column
-                                       (max-column (view-port model))
-                                       :view-port-first-line
-                                       (first-line (view-port model))
-                                       :view-port-first-column
-                                       (first-column (view-port model))
-                                       :container-width-pixels
-                                       (boxes:width (the-container model))
-                                       :container-height-pixels
-                                       (boxes:height (the-container model))
-                                       :wrap-at-column
-                                       (wrap-at-column model)
-                                       :current-file
-                                       (current-file model)))
-                 (warn "--------------------------------------------"))
-               (progn
-                 (warn "no text loaded")))))
-        ;; (:SHIFT :CTRL :ALT :WIN)
+         (if (slot-boundp model 'text-structure)
+             (%inspect-model-f9 model)
+             (warn "no text loaded")))
 
         ((match-key "j" '(:CTRL))
-         ;; simulate Enter due to the menu focus problem
-         (progn
-           (insert-character-at-cursor model (format nil "~%") nil)
-           (move-cursor-down model :ignored)
-           (move-cursor-home model)))
+         (insert-character-at-cursor model (format nil "~%") nil)
+         (move-cursor-down model :ignored)
+         (move-cursor-home model))
 
         ((match-key "n" '(:ALT))
-         (format T "keyboard selected new~%")
-         (new-file *basic-editor-model*))
+         (format t "keyboard selected new~%")
+         (new-file model))
 
         ((match-key "f" '(:ALT))
-         (format T "keyboard selected open~%")
+         (format t "keyboard selected open~%")
          (gui-window-gtk:present-file-open-dialog))
 
         ((match-key "s" '(:ALT))
-         (format T "keyboard selected save~%")
+         (format t "keyboard selected save~%")
          (file-save-selector))
 
         ((match-key "a" '(:ALT))
-         (format T "keyboard selected about~%")
+         (format t "keyboard selected about~%")
          (gui-window-gtk:present-about-dialog (about-dialog)))
 
         ((match-key "w" '(:ALT))
-         (format T "keyboard selected wrap toggle~%")
+         (format t "keyboard selected wrap toggle~%")
          (wrap-toggle model))
 
         ((match-key "l" '(:ALT))
-         (format T "keyboard selected toggle LINE numbers~%")
-         (line-numbers-toggle *basic-editor-model*))
+         (format t "keyboard selected toggle LINE numbers~%")
+         (line-numbers-toggle model))
 
         ((match-key "Home" '(:ALT))
-         (format T "keyboard selected Alt Home~%")
+         (format t "keyboard selected Alt Home~%")
          (move-cursor-first-line-home model))
 
         ((match-key "End" '(:ALT))
-         (format T "keyboard selected Alt End~%")
+         (format t "keyboard selected Alt End~%")
          (move-cursor-last-line-end model))
 
         ((match-key "p" '(:CTRL))
-         (setf (first-line (view-port model)) (1- (first-line (view-port model))) ))
+         (decf (first-line vp)))
 
         ((match-key "n" '(:CTRL))
-         (setf (first-line (view-port model)) (1+ (first-line (view-port model))) ))
+         (incf (first-line vp)))
 
-        ((match-key "Page Up")
-         (let ((fl (- (first-line (view-port model))
+        ((or (match-key "Page_Up")
+             (match-key "Page Up"))
+         (let ((fl (- (first-line vp)
                       (find-page-rows model))))
-           (setf (first-line (view-port model)) fl)
+           (setf (first-line vp) fl)
            (move-cursor-to model fl 0)))
 
         ((match-key "Page_Down")
-         (let ((fl (+ (first-line (view-port model))
+         (let ((fl (+ (first-line vp)
                       (find-page-rows model))))
-           (setf (first-line (view-port model)) fl)
+           (setf (first-line vp) fl)
            (move-cursor-to model fl 0)))
 
         ((match-key "b" '(:CTRL))
-         (setf (first-column (view-port model)) (1- (first-column (view-port model)))))
+         (decf (first-column vp)))
 
         ((match-key "f" '(:CTRL))
-         (setf (first-column (view-port model)) (1+ (first-column (view-port model)))))
+         (incf (first-column vp)))
 
         ((match-key "Left")
-         ;; handle menu bar focus problem
          (move-cursor-left model))
 
         ((match-key "Right")
-         ;; handle menu bar focus problem
          (move-cursor-right model))
 
         ((match-key "Up")
          (move-cursor-up model)
-         (when (< (~> model cursor row)
-                  (first-line (view-port model)))
-           (setf (first-line (view-port model)) (~> model cursor row))))
+         (let ((cur-row (row (cursor model))))
+           (when (< cur-row (first-line vp))
+             (setf (first-line vp) cur-row))))
 
         ((match-key "Down")
          (move-cursor-down model :ignored)
-         (let ((pr (find-page-rows model)))
-           ;; (warn "cursor on last line zzzz 1-- row ~S --first line ~S"
-           ;;       (~> model cursor row)
-           ;;       (~> model view-port first-line))
-           (when (> (~> model cursor row)
-                    (+ (first-line (view-port model))
-                       pr))
-             (setf (first-line (view-port model))
-                   (-
-                    (~> model cursor row)
-                    pr)))))
+         (let ((pr (find-page-rows model))
+               (cur-row (row (cursor model))))
+           (when (> cur-row (+ (first-line vp) pr))
+             (setf (first-line vp) (- cur-row pr)))))
 
         ((match-key "Home")
          (move-cursor-home model))
@@ -184,14 +167,7 @@
          (move-cursor-left model)
          (delete-character-at-cursor model))
 
-        (T
+        (t
          (if (equal entered "")
              (format t "unhandled key ~S~%" (list entered key-name key-code mods))
-             (progn
-               (if (equal key-name "Return")
-                   (progn
-                     ;; (warn "going to insert Return character for ~S ~S" entered key-name)
-                     (insert-character-at-cursor model entered key-name))
-                   (progn
-                     ;; (warn "going to insert character for ~S ~S" entered key-name)
-                     (insert-character-at-cursor model entered key-name))))))))))
+             (insert-character-at-cursor model entered key-name)))))))
