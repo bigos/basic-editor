@@ -99,5 +99,9 @@
       (otherwise
        (unless (eq event :key-released)
          (warn "not handled event ~S ~S" event args)))))
+
   (unless (eq *environment* :testing)
     (gui-window:redraw-canvas lisp-window (format nil "EVENT_~A" event))))
+```[cite: 2, 3]
+
+Say "next" when you're ready for **`src/key-handling.lisp`**.
