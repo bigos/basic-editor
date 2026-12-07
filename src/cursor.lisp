@@ -38,7 +38,7 @@
   (reload-text-structure model)
   (let* ((cursor (cursor model))
          (ts (text-structure model))
-         (position (max 0 position))                 ; <-- clamp negative
+         (position (max 0 position))
          (the-row (%find-row-for-position ts position)))
     (if the-row
         (if (<= (home the-row) position (end the-row))
@@ -81,16 +81,18 @@
   (let ((last (last-row (text-structure model))))
     (when last
       (move-cursor-to-position model
-                              (min (1+ (text-position (cursor model)))
-                                   (1- (end last)))))))
+                              (max (home last)
+                                   (min (1+ (text-position (cursor model)))
+                                        (1- (end last))))))))
 
 (defmethod move-cursor-up ((model basic-editor-model))
   (let ((column (col (cursor model)))
         (previous-row (previous-row (text-structure model) (cursor model))))
     (when previous-row
       (move-cursor-to-position model
-                              (min (1- (end previous-row))
-                                   (+ column (home previous-row)))))))
+                              (max (home previous-row)
+                                   (min (1- (end previous-row))
+                                        (+ column (home previous-row))))))))
 
 (defmethod move-cursor-down ((model basic-editor-model) ignored)
   (declare (ignore ignored))
@@ -98,8 +100,9 @@
         (next-row (next-row (text-structure model) (cursor model))))
     (when next-row
       (move-cursor-to-position model
-                              (min (1- (end next-row))
-                                   (+ column (home next-row)))))))
+                              (max (home next-row)
+                                   (min (1- (end next-row))
+                                        (+ column (home next-row))))))))
 
 (defmethod move-cursor-home ((model basic-editor-model))
   (let ((cur-row (current-row (text-structure model) (cursor model))))
@@ -110,7 +113,9 @@
   (declare (ignore ignored))
   (let ((cur-row (current-row (text-structure model) (cursor model))))
     (when cur-row
-      (move-cursor-to-position model (1- (end cur-row))))))
+      (move-cursor-to-position model
+                              (max (home cur-row)
+                                   (1- (end cur-row)))))))
 
 (defmethod move-cursor-first-line-home ((model basic-editor-model))
   (move-cursor-to-position model 0))
@@ -118,4 +123,6 @@
 (defmethod move-cursor-last-line-end ((model basic-editor-model))
   (let ((last (last-row (text-structure model))))
     (when last
-      (move-cursor-to-position model (1- (end last))))))
+      (move-cursor-to-position model
+                              (max (home last)
+                                   (1- (end last)))))))
