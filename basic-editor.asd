@@ -26,4 +26,4 @@
   :components ((:file "packages")
                (:file "basic-editor-tests"))
   :perform (test-op (op c)
-                    (uiop:symbol-call :fiveam :run-all-tests)))
+                    (uiop:symbol-call :fiveam :basic-editor-test :run-suite)))

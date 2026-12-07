@@ -4,4 +4,5 @@
         #:fiveam)
   (:local-nicknames (#:be #:basic-editor))
   (:export #:run!
+           #:run-suite
            #:basic-editor-suite))

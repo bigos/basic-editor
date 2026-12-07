@@ -7,7 +7,7 @@
 (defun test-all ()
   "Compile and run all tests in one command."
   (ql:quickload :basic-editor/tests)
-  (fiveam:run-all-tests))
+  (fiveam:run! 'basic-editor-suite))
 
 (defun snapshot (experimental-window &optional log)
   (unless (eq be::*environment* :testing)
