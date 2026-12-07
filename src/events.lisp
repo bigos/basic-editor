@@ -79,7 +79,8 @@
        nil)
       (:resize
        (destructuring-bind ((w h)) args
-         (gui-window:window-resize w h lisp-window)
+         (unless (eq *environment* :testing)
+           (gui-window:window-resize w h lisp-window))
          (setf (width lisp-window) w
                (height lisp-window) h)
          (when (world model)
