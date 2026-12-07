@@ -1,3 +1,8 @@
+(defpackage #:basic-editor-system
+  (:use #:cl #:asdf))
+
+(in-package #:basic-editor-system)
+
 (defsystem "basic-editor"
   :version "0.0.1"
   :author "https://github.com/bigos"
