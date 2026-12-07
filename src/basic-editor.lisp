@@ -6,8 +6,8 @@
 ;; (warn "hello")
 
 (in-package #:basic-editor)
-;; (setf *break-on-signals* T)
-;; (setf *print-circle* T)
+;; (setf *break-on-signals* t)
+;; (setf *print-circle* t)
 
 (defparameter *environment* nil)
 
@@ -15,14 +15,14 @@
 (defparameter *boundary-megabyte* (expt 2 20))
 (defparameter *boundary-gigabyte* (expt 2 30))
 
-(defun pseudo (default &rest rest-args )
-  (warn "running pseudo ~S" (list default rest-args ))
+(defun pseudo (default &rest rest-args)
+  (warn "running pseudo ~S" (list default rest-args))
   default)
 
 ;;; minimal window -------------------------------------------------------------
 (defparameter *basic-editor-model* nil)
 
-(defun print-object-inner (obj  stream)
+(defun print-object-inner (obj stream)
   (print-unreadable-object (obj stream :type t :identity t)
     (format stream "~a"
             (loop for sl in (sb-mop:class-slots (class-of obj))
@@ -30,14 +30,7 @@
                   collect (cons slot-name
                                 (if (slot-boundp obj slot-name)
                                     (format nil "~S" (slot-value obj slot-name))
-                                    (format nil "---unbound---" )))))))
-
-;;; replace T with concrete classes
-;; (defmethod print-object ((obj standard-object) stream)
-;;   (print-object-inner obj stream))
-
-(defmethod print-object ((obj basic-editor-character) stream)
-  (print-object-inner obj stream))
+                                    (format nil "---unbound---")))))))
 
 (defmethod print-object ((obj basic-editor-character) stream)
   (print-unreadable-object (obj stream :type t :identity t)
@@ -48,56 +41,58 @@
                          :wh
                          (boxes:width obj)
                          (boxes:height obj)
-                         ;; (color obj)
-                         ;; (bchar obj)
                          :row/col
                          (row obj)
                          (col obj)
                          :out
-                         (outside obj)
-                         ))))
+                         (outside obj)))))
 
 (defmethod print-object ((obj text-row) stream)
   (print-object-inner obj stream))
 
 ;;; ============================================================================
-(defun print-text-stats (model)
-  (let ((rx (sample-text-stats model)))
-    ;; (format t "we have ~s lines ================= ~S~%" (hash-table-count lf) txt)
 
+(defun %text->string (text)
+  (cond
+    ((null text) "")
+    ((stringp text) text)
+    (t (sy:rope-string text))))
+
+(defun print-text-stats (model)
+  (let ((rx (sample-text-stats model))
+        (txt (%text->string (text model))))
     (loop for r being the hash-value of rx
-          do (let ((rtext (row-text r (text model)) ))
-               (format t "row ~S - ~S  ~%"
+          do (let ((rtext (row-text r txt)))
+               (format t "row ~S - ~S~%"
                        (row r)
-                       rtext
-                       )))))
+                       rtext)))))
 
 (defun print-hash-text-stats (model hash)
   (assert (typep model 'basic-editor-model))
-  (warn "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz")
-  (let ((rx hash))
-    ;; (format t "we have ~s lines ================= ~S~%" (hash-table-count lf) txt)
-
-    (loop for r being the hash-value of rx
-          do (let ((rtext (row-text r (text model)) ))
-               (format t "row ~S - ~S  ~%"
+  (let ((txt (%text->string (text model))))
+    (loop for r being the hash-value of hash
+          do (let ((rtext (row-text r txt)))
+               (format t "row ~S - ~S~%"
                        (row r)
-                       rtext
-                       )))))
+                       rtext)))))
 
 (defmethod row-text ((row text-row) text)
-  (subseq text
-          (home row)
-          (end row)))
+  (let ((str (%text->string text)))
+    (subseq str
+            (min (home row) (length str))
+            (min (end row) (length str)))))
 
 (defmethod the-container ((model basic-editor-model))
-  (~> model world boxes:children (nth 1 _)))
+  (when (world model)
+    (nth 1 (boxes:children (world model)))))
 
 (defun model-characters (model)
-  (labels ((box-with-text () (if (show-line-numbers model) 1 0)))
-    (~> (the-container model)
-        boxes:children (elt _ (box-with-text))          ; take into consderation the area for line numbers
-        boxes:children)))
+  (let ((container (the-container model)))
+    (when container
+      (let ((box-index (if (show-line-numbers model) 1 0))
+            (container-children (boxes:children container)))
+        (when (< box-index (length container-children))
+          (boxes:children (elt container-children box-index)))))))
 
 ;;; ----------------------------------------------------------------------------
 (defmethod initialize-instance :after ((model basic-editor-model) &key)
@@ -111,93 +106,78 @@
 
 ;;; ----------------------------------------------------------------------------
 (defmethod first-row ((text-structure text-structure))
-  (gethash 0
-           (data text-structure)))
+  (gethash 0 (data text-structure)))
 
 (defmethod previous-row ((text-structure text-structure) (cursor cursor))
-  (let ((the-data (data text-structure ))
-        (row (~> cursor row)))
-    (gethash (1- row) the-data)))
+  (gethash (1- (row cursor)) (data text-structure)))
 
 (defmethod current-row ((text-structure text-structure) (cursor cursor))
-  (let ((the-data (data text-structure))
-        (row (~> cursor row)))
-    (gethash row the-data)))
+  (gethash (row cursor) (data text-structure)))
 
 (defmethod next-row ((text-structure text-structure) (cursor cursor))
-  (let ((the-data (data text-structure ))
-        (row (~> cursor row)))
-    (gethash (1+ row) the-data)))
+  (gethash (1+ (row cursor)) (data text-structure)))
 
 (defmethod last-row ((text-structure text-structure))
   (let ((the-data (data text-structure)))
     (gethash (1- (hash-table-count the-data)) the-data)))
 
 (defmethod nth-row ((text-structure text-structure) nth)
-  (gethash nth
-           (data text-structure)))
+  (gethash nth (data text-structure)))
+
 ;;; ----------------------------------------------------------------------------
 
 (defmethod wrap-toggle ((model basic-editor-model))
   (setf (text-wrap model) (ecase (text-wrap model)
-                            (:trim
-                             :wrap)
-                            (:wrap
-                             :trim)
-                            (:word-wrap
-                             :trim))))
+                            (:trim :wrap)
+                            (:wrap :trim)
+                            (:word-wrap :trim))))
 
 (defmethod line-numbers-toggle ((model basic-editor-model))
-  (progn
-    (setf (show-line-numbers *basic-editor-model*) (if (show-line-numbers *basic-editor-model*)
-                                                       nil
-                                                       T))
-    (warn "toggled showing lines to ~S" (show-line-numbers *basic-editor-model*))))
+  (setf (show-line-numbers model) (not (show-line-numbers model)))
+  (warn "toggled showing lines to ~S" (show-line-numbers model)))
 
 (defun sample-text-stats (model)
-  (assert (typep (text model) 'simple-array))
-  (let* ((text (text model))
-        (lines-hash-table (make-hash-table)))
-
-    (labels
-        ((set-new-line (row home i)
-           ;; (warn "adding row ~S ~S ~S" row home i)
-           (setf (gethash row lines-hash-table)
-                 (make-instance 'text-row
-                                :row row
-                                :home home
-                                :end i))))
-      (loop
-        for prevc = nil then c
-        for c across text
-        for i = 0 then (1+ i)
-        for home = 0 then (if (or (eq prevc #\Newline)
-                                  (and cur-col
-                                       (>= cur-col (wrap-at-column model))))
-                              i
-                              home)
-        for cur-col = (- i home)
-        for row =  (if (and (zerop i) (eq c #\Newline)) 0 -1) then (if (or
-                                                                        (eq c #\Newline)
-                                                                        (>= cur-col (wrap-at-column model)))
-                                                                       (1+ row)
-                                                                       row)
-        do (progn
-             (when (or
-                    (eq c #\Newline)
-                    (>= cur-col (wrap-at-column model)))
-               (set-new-line row home (1+ i))))
-        finally
-           (if i
-               (unless (eq c #\Newline)
-                 (set-new-line (1+ row) home (1+ i)))
-               (set-new-line 0 0 0))))
+  (let* ((text (%text->string (text model)))
+         (wrap-col (or (wrap-at-column model) 80))
+         (lines-hash-table (make-hash-table :test #'eql)))
+    (labels ((set-new-line (row home i)
+               (setf (gethash row lines-hash-table)
+                     (make-instance 'text-row
+                                    :row row
+                                    :home home
+                                    :end i))))
+      (if (zerop (length text))
+          (set-new-line 0 0 0)
+          (loop with last-c = nil
+                with last-i = 0
+                with last-home = 0
+                with last-row = -1
+                for c across text
+                for i from 0
+                for home = 0 then (if (or (eql prevc #\Newline)
+                                          (and cur-col (>= cur-col wrap-col)))
+                                      i
+                                      home)
+                for cur-col = (- i home)
+                for prevc = nil then c
+                for row = (if (and (zerop i) (eql c #\Newline)) 0 -1)
+                  then (if (or (eql c #\Newline)
+                               (>= cur-col wrap-col))
+                           (1+ row)
+                           row)
+                do (when (or (eql c #\Newline)
+                             (>= cur-col wrap-col))
+                     (set-new-line row home (1+ i)))
+                   (setf last-c c
+                         last-i (1+ i)
+                         last-home home
+                         last-row row)
+                finally
+                   (unless (eql last-c #\Newline)
+                     (set-new-line (1+ last-row) last-home last-i)))))
     lines-hash-table))
 
 (defmethod reload-text-structure ((model basic-editor-model))
-  ;; test-structure is a class holding a hash where
-  ;; keys are integer row numbers starting with 0 and
-  ;; values are instances of text-row
   (setf (text-structure model) (make-instance 'text-structure
                                               :data (sample-text-stats model))))
 
@@ -205,70 +185,68 @@
 (defmethod find-cursor-position ((model basic-editor-model))
   (let ((cur-row (current-row (text-structure model) (cursor model))))
     (when cur-row
-      (+ (~> model cursor col)
+      (+ (col (cursor model))
          (home cur-row)))))
+
+(defun %min-or-nil (seq key-fn)
+  (when seq
+    (loop for item in seq
+          minimize (funcall key-fn item))))
+
+(defun %max-or-nil (seq key-fn)
+  (when seq
+    (loop for item in seq
+          maximize (funcall key-fn item))))
+
 (defmethod find-first-visible-row ((model basic-editor-model))
-  (loop for c in (seen-chars model)
-        minimize (~> c row)))
+  (%min-or-nil (seen-chars model) #'row))
+
 (defmethod find-last-visible-row ((model basic-editor-model))
-  (loop for c in (seen-chars model)
-        maximize (~> c row)))
+  (%max-or-nil (seen-chars model) #'row))
+
 (defmethod find-first-visible-col ((model basic-editor-model))
-  (loop for c in (seen-chars model)
-        minimize (~> c col)))
+  (%min-or-nil (seen-chars model) #'col))
+
 (defmethod find-last-visible-col ((model basic-editor-model))
-  (loop for c in (seen-chars model)
-        maximize (~> c col)))
+  (%max-or-nil (seen-chars model) #'col))
 
 (defmethod find-page-rows ((model basic-editor-model))
-  (- (find-last-visible-row model)
-     (find-first-visible-row model)))
+  (let ((first-r (find-first-visible-row model))
+        (last-r (find-last-visible-row model)))
+    (if (and first-r last-r)
+        (- last-r first-r)
+        0)))
 
 ;;; ----------------------------------------------------------------------------
 (defmethod delete-character-at-cursor ((model basic-editor-model))
-  (let ((cur-pos (~> model cursor text-position))
-        (text (text model)))
-
-    ;; (warn "will delete at row ~S col ~S pos ~S"
-    ;;       (~> model cursor row)
-    ;;       (~> model cursor col)
-    ;;       cur-pos)
-    (unless (equal text "")
-      (if (and cur-pos
+  (let* ((cur-pos (text-position (cursor model)))
+         (text (%text->string (text model))))
+    (when (and (not (string= text ""))
+               cur-pos
                (>= cur-pos 0)
                (< cur-pos (length text)))
-          (progn
-            (setf text (format nil "~A~A"
-                               (subseq text 0
-                                       cur-pos)
-                               (subseq text (+ 1 cur-pos)
-                                       (length text))))
-            (reload-text-structure model))
-          ;; (warn "No cursor position found, possibly no text")
-          ))))
+      (setf (text model) (concatenate 'string
+                                      (subseq text 0 cur-pos)
+                                      (subseq text (1+ cur-pos))))
+      (reload-text-structure model))))
 
 (defmethod insert-character-at-cursor ((model basic-editor-model) entered key-name)
-  ;; (warn "before insert key ~S ~S" entered key-name)
-  ;; (warn "~S"
-  ;;       (text model))
-
-  (let ((cur-pos (or (~> model cursor text-position) 0))
-        (entered-key (if (equal key-name "Return")
-                         (format nil "~%")
-                         entered)))
-
-    (setf (text model) (let ((text (text model)))
-                         (format nil "~A~A~A"
-                                 (subseq text 0 cur-pos)
-                                 entered-key
-                                 (subseq text cur-pos))))
+  (let* ((cur-pos (or (text-position (cursor model)) 0))
+         (entered-key (if (equal key-name "Return")
+                          (format nil "~%")
+                          entered))
+         (text (%text->string (text model)))
+         (safe-pos (max 0 (min cur-pos (length text)))))
+    (setf (text model) (concatenate 'string
+                                    (subseq text 0 safe-pos)
+                                    entered-key
+                                    (subseq text safe-pos)))
     (reload-text-structure model)
-    (move-cursor-to-position model (1+ (~> model cursor text-position)))))
+    (move-cursor-to-position model (1+ safe-pos))))
 
 ;;; main =======================================================================
 (defun menu-bar (app lisp-window)
   (let ((menu (gio:make-menu)))
-
     (gui-menu:build-menu
      menu
      (gui-menu:prepare-submenu
@@ -278,8 +256,7 @@
        (gui-menu:build-items
         (gui-menu:prepare-item-simple lisp-window app menu "New" "new")
         (gui-menu:prepare-item-simple lisp-window app menu "Open" "open")
-        (gui-menu:prepare-item-simple lisp-window app menu "Save As" "save-as")
-        ))
+        (gui-menu:prepare-item-simple lisp-window app menu "Save As" "save-as")))
       (gui-menu:prepare-section
        nil
        (gui-menu:build-items
@@ -292,69 +269,57 @@
         (gui-menu:prepare-item-simple lisp-window app menu "Toggle Line Numbers" "toggle-line-numbers"))))
      (gui-menu:prepare-submenu
       "Help"
-      ;; for now I plan to have only the About menu item
       (gui-menu:prepare-section
        nil
        (gui-menu:build-items
         (gui-menu:prepare-item-simple lisp-window app menu "About" "about")))))
-
     (values menu)))
 
 (defun about-dialog ()
   (list :authors (list "Jacek Podkanski")
-        :website      "https://github.com/bigos/basic-editor"
+        :website "https://github.com/bigos/basic-editor"
         :program-name "Basic Editor"
-        :comments     (format nil "~A~%~A"
-                       "Basic Editor"
-                       "A sample editor experiment written in SBCL Common Lisp")
-        :license      "Public Domain"
+        :comments (format nil "~A~%~A"
+                          "Basic Editor"
+                          "A sample editor experiment written in SBCL Common Lisp")
+        :license "Public Domain"
         :system-information (format nil "~A~%~A~%~A~%~A~%~A~%"
                                     (lisp-implementation-type)
                                     (lisp-implementation-version)
                                     (uiop/os:detect-os)
                                     (uiop/os:architecture)
                                     (uiop/os:implementation-identifier))
-        ;; icon names to try
-        ;; https://specifications.freedesktop.org/icon-naming-spec/latest/#names
-        :logo-icon-name  "applications-development"))
+        :logo-icon-name "applications-development"))
 
 (defun main (&key (testing nil))
   (setf
    gui-drawing:*client-fn-draw-objects* 'basic-editor:draw-window
-   gui-window-gtk:*client-fn-menu-bar*  'basic-editor:menu-bar
+   gui-window-gtk:*client-fn-menu-bar* 'basic-editor:menu-bar
    gui-events:*client-fn-process-event* 'basic-editor:process-event
-   gui-window-gtk:*initial-window-width*    600
-   gui-window-gtk:*initial-window-height*   400
-   gui-window-gtk:*initial-title*           "Basic-Editor"
-   ;; do not use menu bar without the focus fix. It is very annoying.
-   ;; gui-window-gtk:*client-fn-menu-bar* 'basic-editor::menu-bar
+   gui-window-gtk:*initial-window-width* 600
+   gui-window-gtk:*initial-window-height* 400
+   gui-window-gtk:*initial-title* "Basic-Editor"
    gui-window-gtk:*client-fn-open-file* 'basic-editor:open-file
    gui-window-gtk:*client-fn-cancel-open-file* 'basic-editor:cancel-open-file
    gui-window-gtk:*client-fn-save-file* 'basic-editor:save-file
    gui-window-gtk:*client-fn-cancel-save-file* 'basic-editor:cancel-save-file
-
    *basic-editor-model* (make-instance 'basic-editor-model)
-   boxes:*model* *basic-editor-model*
-   )
+   boxes:*model* *basic-editor-model*)
 
   (if testing
-      ;; then
       (let ((experimental-window (make-instance 'basic-editor-window)))
         (setf *environment* :testing)
         (setf (gui-window::gir-window experimental-window) :testing)
         (setf gui-app:*lisp-app* (gui-app:make-lisp-app nil))
         (gui-window-gtk:window-creation-from-simulation :testing experimental-window)
         experimental-window)
-      ;; else
       (progn
         (setf *environment* :development)
         (gui-window-gtk:window-main (make-instance 'basic-editor-window)))))
 
-;; (main)
-;;; type annotations
 (-> experiment () null)
 (defun experiment ()
-  (let ((ew (main :testing T)))
+  (let ((ew (main :testing t)))
     (process-event ew :resize '(400 500))
     (process-event ew :motion-enter '(0 0))
     (process-event ew :motion '(10 10))
