@@ -51,6 +51,11 @@
                               :current-file (current-file model))))
   (warn "--------------------------------------------"))
 
+(defun %refresh-view-after-scroll (model)
+  (when (world model)
+    (setf (boxes:children (world model)) nil)
+    (adding-children model)))
+
 (defun handle-key-pressed (entered key-name key-code mods lisp-window)
   (%log-key-press entered key-name key-code mods)
   (labels ((match-key (name &optional mod-keys)
@@ -111,10 +116,12 @@
          (move-cursor-last-line-end model))
 
         ((match-key "p" '(:CTRL))
-         (decf (first-line vp)))
+         (decf (first-line vp))
+         (%refresh-view-after-scroll model))
 
         ((match-key "n" '(:CTRL))
-         (incf (first-line vp)))
+         (incf (first-line vp))
+         (%refresh-view-after-scroll model))
 
         ((or (match-key "Page_Up")
              (match-key "Page Up"))
@@ -130,10 +137,12 @@
            (move-cursor-to model fl 0)))
 
         ((match-key "b" '(:CTRL))
-         (decf (first-column vp)))
+         (decf (first-column vp))
+         (%refresh-view-after-scroll model))
 
         ((match-key "f" '(:CTRL))
-         (incf (first-column vp)))
+         (incf (first-column vp))
+         (%refresh-view-after-scroll model))
 
         ((match-key "Left")
          (move-cursor-left model))
