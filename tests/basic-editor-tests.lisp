@@ -43,6 +43,10 @@
   (merge-pathnames "tests/example_texts/three_lines.txt"
                    (asdf:system-source-directory :basic-editor/tests)))
 
+(defun file-three-lines-long-fname ()
+  (merge-pathnames "tests/example_texts/three_lines_long.txt"
+                   (asdf:system-source-directory :basic-editor/tests)))
+
 (defun file-three-lines-content ()
   (alexandria:read-file-into-string (file-three-lines-fname)))
 
@@ -150,10 +154,11 @@
   "test resizing"
   (let ((experimental-window (main :testing t))
         (model be::*basic-editor-model*)
-        (world (boxes:make-node-down 0 0 600 400 "#cccccc88")))
+        (world (boxes:make-node-down 0 0 600 400 "#cccccc88"))
+        (fname (file-three-lines-long-fname)))
     (setf (be::world model) world)
     (be::new-file model)
-    (be::open-file (cons :selected "file:///home/jacek/.bashrc"))
+    (be::open-file (cons :selected (format nil "file://~A" (namestring fname))))
     (be::adding-children model)
 
     (process-event experimental-window :resize '(710 420))
