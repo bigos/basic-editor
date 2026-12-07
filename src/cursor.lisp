@@ -38,6 +38,7 @@
   (reload-text-structure model)
   (let* ((cursor (cursor model))
          (ts (text-structure model))
+         (position (max 0 position))                 ; <-- clamp negative
          (the-row (%find-row-for-position ts position)))
     (if the-row
         (if (<= (home the-row) position (end the-row))

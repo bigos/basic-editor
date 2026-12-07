@@ -2,7 +2,7 @@
 
 (in-package #:basic-editor-test)
 
-(setf 5am:*on-error* :debug)
+;(setf 5am:*on-error* :debug)
 
 (defun test-all ()
   "Compile and run all tests in one command."
