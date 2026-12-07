@@ -2,22 +2,6 @@
 
 (in-package #:basic-editor)
 
-(defclass/std basic-editor-model (boxes:model)
-  ((text :std (sy:rope ""))
-   (text-structure :type text-structure)
-   (cursor :std (make-instance 'cursor :row 0 :col 0 :text-position 0))
-   (view-port :std (make-instance 'view-port))
-   (all-lines-count :std 0)
-   (text-wrap :std :wrap)               ; trim, wrap, word-wrap
-   (show-line-numbers :std nil)
-   (world)
-   (seen-chars)
-   (current-file :documentation "A cons used in open-file and other file requestors")
-   ;; TODO
-   (wrap-at-column :std 80) ; when in wrap mode column we wrap at
-   ;; debug
-   ))
-
 (defclass/std view-port ()
   ((size :std (cons nil nil))
    (lines :std 0)
@@ -30,15 +14,17 @@
    (home :type integer)
    (end  :type integer))
   (:documentation
-   "Element of text-structure hash"))
+   "Element of text-structure hash."))
 
 (defclass/std text-structure ()
-  ((data :type hash-table :doc "The hash."))
+  ((data :std (make-hash-table :test #'eql)
+         :type hash-table
+         :documentation "Hash mapping 0-based row numbers to text-row instances."))
   (:documentation
-   "A hash where the keys are row numbers starting at 0.
-   values are instances of text-row"))
+   "A hash where the keys are row numbers starting at 0 and values are instances of text-row."))
 
-(defclass/std basic-editor-window (boxes:boxes-window) (()))
+(defclass/std basic-editor-window (boxes:boxes-window)
+  ())
 
 (defclass/std basic-editor-character (boxes:node-character)
   ((row)
@@ -58,3 +44,28 @@
   ((row)
    (col)
    (text-position)))
+
+(defclass/std basic-editor-model (boxes:model)
+  ((text :std (sy:rope ""))
+   (text-structure :std (make-instance 'text-structure)
+                   :type text-structure)
+   (cursor :std (make-instance 'cursor :row 0 :col 0 :text-position 0))
+   (view-port :std (make-instance 'view-port))
+   (all-lines-count :std 0)
+   (text-wrap :std :wrap
+              :documentation "Text display mode: :trim, :wrap, or :word-wrap.")
+   (show-line-numbers :std nil)
+   (world)
+   (seen-chars)
+   (current-file :documentation "A cons used in open-file and other file dialogs.")
+   (wrap-at-column :std 80
+                   :documentation "Column threshold when wrapping text.")))
+
+(defmethod initialize-instance :after ((model basic-editor-model) &key)
+  (unless (slot-boundp model 'text-structure)
+    (setf (slot-value model 'text-structure) (make-instance 'text-structure)))
+  (unless (slot-boundp model 'cursor)
+    (setf (slot-value model 'cursor)
+          (make-instance 'cursor :row 0 :col 0 :text-position 0)))
+  (unless (slot-boundp model 'view-port)
+    (setf (slot-value model 'view-port) (make-instance 'view-port))))
