@@ -19,13 +19,20 @@
       0))
 
 (defun %find-row-for-position (text-structure position)
-  (let ((data (data text-structure)))
-    (loop for hk being the hash-key in data
-          for r = (gethash hk data)
-          when (and r
-                    (<= (home r) position (end r)))
-            return r
-          finally (return (last-row text-structure)))))
+  (let* ((data (data text-structure))
+         (count (hash-table-count data)))
+    (when (plusp count)
+      (loop for idx from 0 below count
+            for r = (gethash idx data)
+            for next-r = (gethash (1+ idx) data)
+            when r
+              do (cond
+                   ((and next-r (>= position (home next-r)))
+                    nil)
+                   ((<= (home r) position (end r))
+                    (return r)))
+            finally (return (or (gethash (1- count) data)
+                                (last-row text-structure)))))))
 
 (defmethod move-cursor-to-position ((model basic-editor-model) position)
   (reload-text-structure model)
@@ -84,7 +91,7 @@
                               (min (1- (end previous-row))
                                    (+ column (home previous-row)))))))
 
-(defmethod move-cursor-down ((model basic-editor-model) &optional ignored)
+(defmethod move-cursor-down ((model basic-editor-model) ignored)
   (declare (ignore ignored))
   (let ((column (col (cursor model)))
         (next-row (next-row (text-structure model) (cursor model))))
@@ -98,7 +105,7 @@
     (when cur-row
       (move-cursor-to-position model (home cur-row)))))
 
-(defmethod move-cursor-end ((model basic-editor-model) &optional ignored)
+(defmethod move-cursor-end ((model basic-editor-model) ignored)
   (declare (ignore ignored))
   (let ((cur-row (current-row (text-structure model) (cursor model))))
     (when cur-row
