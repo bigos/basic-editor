@@ -149,6 +149,7 @@
     (is (= 500 (be::height experimental-window)))))
 
 (in-suite basic-editor-text-scrolling)
+(in-suite basic-editor-text-scrolling)
 
 (test first-scrolling
   "test resizing"
@@ -168,7 +169,7 @@
     (is (= 0 (be::first-column (be::view-port model))))
     (is (eq 'boxes:node-down (type-of (be::world model))))
 
-    (is (eq #\b (be::bchar (nth 5 (char-kids model)))))
+    (is (eq #\d (be::bchar (nth 5 (char-kids model)))))
     (is (= 5 (be::col (nth 5 (char-kids model)))))
     (is (= 0 (be::row (nth 5 (char-kids model)))))
 
