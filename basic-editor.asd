@@ -5,7 +5,7 @@
   :depends-on (#:clops-gui
                #:sycamore
                #:serapeum
-               #:cl-gtk4 #:cl-gdk4 #:cl-glib #:cl-cairo2
+               #:cl-glib #:cl-cairo2
                #:defclass-std)
   :pathname "src/"
   :serial t
@@ -26,4 +26,4 @@
   :components ((:file "packages")
                (:file "basic-editor-tests"))
   :perform (test-op (op c)
-                    (uiop:symbol-call :fiveam :basic-editor-test :run-suite)))
+                    (uiop:symbol-call :basic-editor-test :run-suite)))
