@@ -9,6 +9,10 @@
   (ql:quickload :basic-editor/tests)
   (fiveam:run! 'basic-editor-suite))
 
+(defun run-suite ()
+  "Run the top-level editor suite (used by asdf:test-system)."
+  (fiveam:run! 'basic-editor-suite))
+
 (defun snapshot (experimental-window &optional log)
   (unless (eq be::*environment* :testing)
     (gui-drawing:simulate-draw-func experimental-window log)))
@@ -32,41 +36,43 @@
         unless (typep ch 'be::basic-editor-cursor)
           collect ch))
 
+(defun %example-text-path (filename)
+  "Resolve FILENAME under tests/example_texts/ relative to the system source dir.
+   Signals a clear error if the system source directory is unavailable."
+  (let ((root (asdf:system-source-directory :basic-editor/tests)))
+    (unless root
+      (error "Cannot determine source directory for :basic-editor/tests"))
+    (merge-pathnames (format nil "tests/example_texts/~A" filename) root)))
+
 (defun file-single-line-fname ()
-  (merge-pathnames "tests/example_texts/single_line.txt"
-                   (asdf:system-source-directory :basic-editor/tests)))
+  (%example-text-path "single_line.txt"))
 
 (defun file-single-line-content ()
   (alexandria:read-file-into-string (file-single-line-fname)))
 
 (defun file-three-lines-fname ()
-  (merge-pathnames "tests/example_texts/three_lines.txt"
-                   (asdf:system-source-directory :basic-editor/tests)))
+  (%example-text-path "three_lines.txt"))
 
 (defun file-three-lines-long-fname ()
-  (merge-pathnames "tests/example_texts/three_lines_long.txt"
-                   (asdf:system-source-directory :basic-editor/tests)))
+  (%example-text-path "three_lines_long.txt"))
 
 (defun file-three-lines-content ()
   (alexandria:read-file-into-string (file-three-lines-fname)))
 
 (defun file-single-line-empty-fname ()
-  (merge-pathnames "tests/example_texts/single_line_empty.txt"
-                   (asdf:system-source-directory :basic-editor/tests)))
+  (%example-text-path "single_line_empty.txt"))
 
 (defun file-single-line-empty-content ()
   (alexandria:read-file-into-string (file-single-line-empty-fname)))
 
 (defun file-single-line-one-character-no-newline-fname ()
-  (merge-pathnames "tests/example_texts/single_line_one_character_no_newline.txt"
-                   (asdf:system-source-directory :basic-editor/tests)))
+  (%example-text-path "single_line_one_character_no_newline.txt"))
 
 (defun file-single-line-one-character-no-newline-content ()
   (alexandria:read-file-into-string (file-single-line-one-character-no-newline-fname)))
 
 (defun file-single-line-one-character-with-newline-fname ()
-  (merge-pathnames "tests/example_texts/single_line_one_character_with_newline.txt"
-                   (asdf:system-source-directory :basic-editor/tests)))
+  (%example-text-path "single_line_one_character_with_newline.txt"))
 
 (defun file-single-line-one-character-with-newline-content ()
   (alexandria:read-file-into-string (file-single-line-one-character-with-newline-fname)))
@@ -149,7 +155,6 @@
     (is (= 500 (be::height experimental-window)))))
 
 (in-suite basic-editor-text-scrolling)
-(in-suite basic-editor-text-scrolling)
 
 (test first-scrolling
   "test resizing"
@@ -211,9 +216,11 @@
 (in-suite basic-editor-suite)
 
 (test test-single-line-fname
-  "test single-line.txt file name"
-  (is (equal (namestring (file-single-line-fname))
-             "/home/jacek/Programming/Lisp/basic-editor/tests/example_texts/single_line.txt")))
+  "test single-line.txt file name resolves to an existing file with the right name"
+  (let ((path (file-single-line-fname)))
+    (is (probe-file path))
+    (is (equal "single_line.txt" (file-namestring path)))
+    (is (search "example_texts" (namestring path)))))
 
 (test test-single-line-content
   "test single-line.txt file content"
@@ -221,9 +228,11 @@
              (format nil "Ala ma kota.~%"))))
 
 (test test-three-lines-fname
-  "test three-lines.txt file name"
-  (is (equal (namestring (file-three-lines-fname))
-             "/home/jacek/Programming/Lisp/basic-editor/tests/example_texts/three_lines.txt")))
+  "test three-lines.txt file name resolves to an existing file with the right name"
+  (let ((path (file-three-lines-fname)))
+    (is (probe-file path))
+    (is (equal "three_lines.txt" (file-namestring path)))
+    (is (search "example_texts" (namestring path)))))
 
 (test test-three-lines-content
   "test three-lines.txt file content"
