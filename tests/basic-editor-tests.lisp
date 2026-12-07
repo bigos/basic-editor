@@ -61,7 +61,7 @@
   (alexandria:read-file-into-string (file-single-line-one-character-no-newline-fname)))
 
 (defun file-single-line-one-character-with-newline-fname ()
-  (merge-pathnames "tests/example_texts/single_line_one_character_with-newline.txt"
+  (merge-pathnames "tests/example_texts/single_line_one_character_with_newline.txt"
                    (asdf:system-source-directory :basic-editor/tests)))
 
 (defun file-single-line-one-character-with-newline-content ()
