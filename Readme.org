@@ -170,3 +170,5 @@ methods
 
 text-stats
 [[file:src/basic-editor.lisp::defun sample-text-stats (text]]
+
+all tests pass
