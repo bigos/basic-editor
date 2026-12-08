@@ -55,11 +55,17 @@
 (defun file-single-line-content ()
   (example-text-content "single_line.txt"))
 
+(defun file-single-line-long-fname ()
+  (%example-text-path "single_line_long.txt"))
+
 (defun file-three-lines-fname ()
   (%example-text-path "three_lines.txt"))
 
 (defun file-three-lines-long-fname ()
   (%example-text-path "three_lines_long.txt"))
+
+(defun file-three-lines-no-last-newline-fname ()
+  (%example-text-path "three-lines_no_last_newline.txt"))
 
 (defun file-three-lines-content ()
   (example-text-content "three_lines.txt"))
@@ -218,7 +224,30 @@
     (is (= 5 (be::col (nth 5 (char-kids model)))))
     (is (= 0 (be::row (nth 5 (char-kids model)))))))
 
+(test single-line-long-horizontal-scroll
+  "long single line scrolls horizontally when moving right with Ctrl+f and back with Ctrl+b"
+  (with-fixture prepare-text ((file-single-line-long-fname))
+    (process-event experimental-window :resize '(710 250))
+    (is (= 0 (be::first-line (be::view-port model))))
+    (is (= 0 (be::first-column (be::view-port model))))
+    (is (plusp (length loaded-text)))
+    (dotimes (_ 30)
+      (process-event experimental-window :key-pressed '("f" "f" 41 (:ctrl))))
+    (is (plusp (be::first-column (be::view-port model))))
+    (process-event experimental-window :key-pressed '("b" "b" 56 (:ctrl)))
+    (is (= 0 (be::row (be::cursor model))))))
+
 (in-suite basic-editor-suite)
+
+(test all-example-texts-exist
+  "every static-file component in example_texts resolves to an existing file"
+  (let* ((system (asdf:find-system :basic-editor/tests))
+         (mod (asdf:find-component system "example_texts"))
+         (children (asdf:component-children mod)))
+    (is (plusp (length children)))
+    (dolist (comp children)
+      (let ((path (asdf:component-pathname comp)))
+        (is (probe-file path))))))
 
 (test test-single-line-fname
   "test single-line.txt file name resolves to an existing file with the right name"
@@ -512,6 +541,22 @@
 
     (process-event experimental-window :key-pressed '("" "Home" 110 nil))
     (is (zerop (be::row (be::cursor model))))
+    (is (zerop (be::col (be::cursor model))))))
+
+(test three-lines-no-last-newline-navigation
+  "three-line file without a trailing newline supports Down, End, and Home"
+  (with-fixture prepare-text ((file-three-lines-no-last-newline-fname))
+    (is (not (char= #\Newline (char loaded-text (1- (length loaded-text))))))
+    (is (zerop (be::row (be::cursor model))))
+    (is (zerop (be::col (be::cursor model))))
+    (process-event experimental-window :key-pressed '("" "Down" 116 nil))
+    (process-event experimental-window :key-pressed '("" "Down" 116 nil))
+    (is (= 2 (be::row (be::cursor model))))
+    (process-event experimental-window :key-pressed '("" "End" 115 nil))
+    (is (= (length (remove #\Newline
+                           (third (uiop:split-string loaded-text :separator '(#\Newline)))))
+           (be::col (be::cursor model))))
+    (process-event experimental-window :key-pressed '("" "Home" 110 nil))
     (is (zerop (be::col (be::cursor model))))))
 
 (in-suite basic-editor-cursor-validation)
