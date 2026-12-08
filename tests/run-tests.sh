@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
-
-sbcl --load ./all-tests-loader.lisp
+exec sbcl --non-interactive --load ./all-tests-loader.lisp
