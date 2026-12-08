@@ -23,9 +23,6 @@
     (be::adding-children model)
     (list :model model :experimental-window experimental-window)))
 
-(defun in-terminal ()
-  (equal 'sb-sys:*stdout* (synonym-stream-symbol *standard-output*)))
-
 (defun char-kids (model)
   (loop for ch in (be::model-characters model)
         unless (typep ch 'be::basic-editor-cursor)

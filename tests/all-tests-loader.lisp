@@ -11,10 +11,9 @@
 (defparameter *last-test-result* (run-suite))
 
 (defun in-repl? ()
-  (equalp (package-name
-           (symbol-package
-            (slot-value *standard-output* 'symbol)))
-          "SWANK"))
+  (and (find-package :swank)
+       (let ((s (find-symbol "*EMACS-CONNECTION*" :swank)))
+         (and s (boundp s) (symbol-value s)))))
 
 (if (in-repl?)
     (warn "finished running the tests in REPL")
