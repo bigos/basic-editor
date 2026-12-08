@@ -104,11 +104,12 @@
     (&body)))
 
 ;;; ============= suites ================================================
-(def-suite equality
-  :description "Suite to test if 2 and 2 is 4")
-
 (def-suite basic-editor-suite
   :description "Suite to hold other suites and tests")
+
+(def-suite equality
+  :description "Suite to test if 2 and 2 is 4"
+  :in basic-editor-suite)
 
 (def-suite basic-editor-resizing
   :description "Suite for resizing"
