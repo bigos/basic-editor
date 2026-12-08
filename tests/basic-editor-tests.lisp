@@ -5,8 +5,7 @@
 ;(setf 5am:*on-error* :debug)
 
 (defun test-all ()
-  "Compile and run all tests in one command."
-  (ql:quickload :basic-editor/tests)
+  "run all tests in one command."
   (fiveam:run! 'basic-editor-suite))
 
 (defun run-suite ()
