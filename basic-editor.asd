@@ -17,6 +17,7 @@
                (:file "events")
                (:file "key-handling")
                (:file "basic-editor"))
+  :in-order-to ((test-op (test-op "basic-editor/tests")))
   :description "Basic editor for clops-gui")
 
 (defsystem "basic-editor/tests"
