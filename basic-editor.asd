@@ -36,4 +36,5 @@
                (:file "packages")
                (:file "basic-editor-tests"))
   :perform (test-op (op c)
-                    (uiop:symbol-call :basic-editor-test :run-suite)))
+                    (unless (uiop:symbol-call :basic-editor-test :run-suite)
+                      (error "basic-editor tests failed"))))
