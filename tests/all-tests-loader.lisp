@@ -19,5 +19,5 @@
 (if (in-repl?)
     (warn "finished running the tests in REPL")
     (progn
-      (format t "~&finished running the test in the terminal, quitting")
+      (format t "~&finished running the test in the terminal, quitting~%")
       (sb-ext:quit)))

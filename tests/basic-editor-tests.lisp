@@ -37,12 +37,17 @@
           collect ch))
 
 (defun %example-text-path (filename)
-  "Resolve FILENAME under tests/example_texts/ relative to the system source dir.
-   Signals a clear error if the system source directory is unavailable."
-  (let ((root (asdf:system-source-directory :basic-editor/tests)))
-    (unless root
-      (error "Cannot determine source directory for :basic-editor/tests"))
-    (merge-pathnames (format nil "tests/example_texts/~A" filename) root)))
+  "Resolve FILENAME under the example_texts static module of :basic-editor/tests.
+   Signals a clear error if the system or static file component cannot be found."
+  (let* ((system (asdf:find-system :basic-editor/tests nil))
+         (component (and system
+                         (asdf:find-component system (list "example_texts" filename)))))
+    (unless system
+      (error "Cannot find ASDF system :basic-editor/tests"))
+    (unless component
+      (error "Cannot find static-file component ~S in example_texts of :basic-editor/tests"
+             filename))
+    (asdf:component-pathname component)))
 
 (defun file-single-line-fname ()
   (%example-text-path "single_line.txt"))

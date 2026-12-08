@@ -23,7 +23,17 @@
   :depends-on ("basic-editor" "fiveam")
   :pathname "tests/"
   :serial t
-  :components ((:file "packages")
+  :components ((:module "example_texts"
+                 :components
+                 ((:static-file "single_line_empty.txt")
+                  (:static-file "single_line_long.txt")
+                  (:static-file "single_line_one_character_no_newline.txt")
+                  (:static-file "single_line_one_character_with_newline.txt")
+                  (:static-file "single_line.txt")
+                  (:static-file "three_lines_long.txt")
+                  (:static-file "three-lines_no_last_newline.txt")
+                  (:static-file "three_lines.txt")))
+               (:file "packages")
                (:file "basic-editor-tests"))
   :perform (test-op (op c)
                     (uiop:symbol-call :basic-editor-test :run-suite)))
