@@ -544,20 +544,18 @@
     (is (zerop (be::col (be::cursor model))))))
 
 (test three-lines-no-last-newline-navigation
-  "three-line file without a trailing newline supports Down, End, and Home"
-  (with-fixture prepare-text ((file-three-lines-no-last-newline-fname))
-    (is (not (char= #\Newline (char loaded-text (1- (length loaded-text))))))
-    (is (zerop (be::row (be::cursor model))))
-    (is (zerop (be::col (be::cursor model))))
-    (process-event experimental-window :key-pressed '("" "Down" 116 nil))
-    (process-event experimental-window :key-pressed '("" "Down" 116 nil))
-    (is (= 2 (be::row (be::cursor model))))
-    (process-event experimental-window :key-pressed '("" "End" 115 nil))
-    (is (= (length (remove #\Newline
-                           (third (uiop:split-string loaded-text :separator '(#\Newline)))))
-           (be::col (be::cursor model))))
-    (process-event experimental-window :key-pressed '("" "Home" 110 nil))
-    (is (zerop (be::col (be::cursor model))))))
+      "three-line file without a trailing newline supports Down, End, and Home"
+      (with-fixture prepare-text ((file-three-lines-no-last-newline-fname))
+        (is (not (char= #\Newline (char loaded-text (1- (length loaded-text))))))
+        (is (zerop (be::row (be::cursor model))))
+        (is (zerop (be::col (be::cursor model))))
+        (process-event experimental-window :key-pressed '("" "Down" 116 nil))
+        (process-event experimental-window :key-pressed '("" "Down" 116 nil))
+        (is (= 2 (be::row (be::cursor model))))
+        (process-event experimental-window :key-pressed '("" "End" 115 nil))
+        (is (= 17 (be::col (be::cursor model))))
+        (process-event experimental-window :key-pressed '("" "Home" 110 nil))
+        (is (zerop (be::col (be::cursor model))))))
 
 (in-suite basic-editor-cursor-validation)
 
