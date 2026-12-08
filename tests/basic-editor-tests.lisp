@@ -4,10 +4,6 @@
 
 ;(setf 5am:*on-error* :debug)
 
-(defun test-all ()
-  "run all tests in one command."
-  (fiveam:run! 'basic-editor-suite))
-
 (defun run-suite ()
   "Run the top-level editor suite (used by asdf:test-system)."
   (fiveam:run! 'basic-editor-suite))

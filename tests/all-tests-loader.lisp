@@ -8,7 +8,7 @@
 
 (in-package #:basic-editor-test)
 
-(defparameter *last-test-result* (test-all))
+(defparameter *last-test-result* (run-suite))
 
 (defun in-repl? ()
   (equalp (package-name
