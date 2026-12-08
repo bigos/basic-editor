@@ -11,6 +11,7 @@
   :pathname "src/"
   :serial t
   :components ((:file "packages")
+               (:file "specials")
                (:file "classes")
                (:file "cursor")
                (:file "drawing")

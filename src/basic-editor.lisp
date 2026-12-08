@@ -9,12 +9,6 @@
 ;; (setf *break-on-signals* t)
 ;; (setf *print-circle* t)
 
-(defparameter *environment* nil)
-
-(defparameter *boundary-kilobyte* (expt 2 10))
-(defparameter *boundary-megabyte* (expt 2 20))
-(defparameter *boundary-gigabyte* (expt 2 30))
-
 (defun pseudo (default &rest rest-args)
   (warn "running pseudo ~S" (list default rest-args))
   default)
