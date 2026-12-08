@@ -5,7 +5,7 @@
 ;(setf 5am:*on-error* :debug)
 
 (defun run-suite ()
-  "Run the top-level editor suite (used by asdf:test-system)."
+  "Run the top-level editor suite."
   (fiveam:run! 'basic-editor-suite))
 
 (defun snapshot (experimental-window &optional log)

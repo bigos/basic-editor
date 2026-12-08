@@ -1,9 +1,3 @@
-;;; all tests loader
-
-;;; run from tests/ or anywhere else via run-tests.sh:
-;; cd Programming/Lisp/basic-editor/tests/
-;; sbcl --load ./all-tests-loader.lisp
-
 (ql:quickload :basic-editor/tests)
 
 (in-package #:basic-editor-test)
