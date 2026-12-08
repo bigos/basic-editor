@@ -1,7 +1,8 @@
 (defsystem "basic-editor"
   :version "0.0.1"
-  :author "https://github.com/bigos"
+  :author "Jacek <https://github.com/bigos>"
   :license "PUBLIC DOMAIN"
+  :homepage "https://github.com/bigos/basic-editor"
   :depends-on (#:clops-gui
                #:sycamore
                #:serapeum
@@ -21,6 +22,7 @@
   :description "Basic editor for clops-gui")
 
 (defsystem "basic-editor/tests"
+  :description "Tests for basic-editor"
   :depends-on ("basic-editor" "fiveam")
   :pathname "tests/"
   :serial t
