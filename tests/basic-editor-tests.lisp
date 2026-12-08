@@ -12,13 +12,17 @@
   (unless (eq be::*environment* :testing)
     (gui-drawing:simulate-draw-func experimental-window log)))
 
+(defun %file-uri (fname)
+  "Format FNAME as a file:// URI string."
+  (format nil "file://~A" (namestring fname)))
+
 (defun load-file-and-model (fname)
   (let ((experimental-window (main :testing t))
         (world (boxes:make-node-down 0 0 600 400 "#cccccc88"))
         (model be::*basic-editor-model*))
     (process-event experimental-window :resize '(710 250))
     (be::new-file model)
-    (be::open-file (cons :selected (format nil "file://~A" fname)))
+    (be::open-file (cons :selected (%file-uri fname)))
     (setf (be::world model) world)
     (be::adding-children model)
     (list :model model :experimental-window experimental-window)))
@@ -41,11 +45,15 @@
              filename))
     (asdf:component-pathname component)))
 
+(defun example-text-content (filename)
+  "Read the string contents of static fixture FILENAME under example_texts."
+  (alexandria:read-file-into-string (%example-text-path filename)))
+
 (defun file-single-line-fname ()
   (%example-text-path "single_line.txt"))
 
 (defun file-single-line-content ()
-  (alexandria:read-file-into-string (file-single-line-fname)))
+  (example-text-content "single_line.txt"))
 
 (defun file-three-lines-fname ()
   (%example-text-path "three_lines.txt"))
@@ -54,25 +62,25 @@
   (%example-text-path "three_lines_long.txt"))
 
 (defun file-three-lines-content ()
-  (alexandria:read-file-into-string (file-three-lines-fname)))
+  (example-text-content "three_lines.txt"))
 
 (defun file-single-line-empty-fname ()
   (%example-text-path "single_line_empty.txt"))
 
 (defun file-single-line-empty-content ()
-  (alexandria:read-file-into-string (file-single-line-empty-fname)))
+  (example-text-content "single_line_empty.txt"))
 
 (defun file-single-line-one-character-no-newline-fname ()
   (%example-text-path "single_line_one_character_no_newline.txt"))
 
 (defun file-single-line-one-character-no-newline-content ()
-  (alexandria:read-file-into-string (file-single-line-one-character-no-newline-fname)))
+  (example-text-content "single_line_one_character_no_newline.txt"))
 
 (defun file-single-line-one-character-with-newline-fname ()
   (%example-text-path "single_line_one_character_with_newline.txt"))
 
 (defun file-single-line-one-character-with-newline-content ()
-  (alexandria:read-file-into-string (file-single-line-one-character-with-newline-fname)))
+  (example-text-content "single_line_one_character_with_newline.txt"))
 
 ;;; ================= fixtures =================================================
 (def-fixture prepare-text (fpath)
