@@ -1,6 +1,6 @@
 (defsystem "basic-editor"
   :version "0.0.1"
-  :author "Jacek <https://github.com/bigos>"
+  :author "Jacek Podkanski <https://github.com/bigos>"
   :license "PUBLIC DOMAIN"
   :homepage "https://github.com/bigos/basic-editor"
   :depends-on (#:clops-gui
