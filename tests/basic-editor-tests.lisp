@@ -162,14 +162,14 @@
 (in-suite basic-editor-text-scrolling)
 
 (test first-scrolling
-  "test resizing"
+  "test scrolling across lines and columns with long lines"
   (let ((experimental-window (main :testing t))
         (model be::*basic-editor-model*)
         (world (boxes:make-node-down 0 0 600 400 "#cccccc88"))
         (fname (file-three-lines-long-fname)))
     (setf (be::world model) world)
     (be::new-file model)
-    (be::open-file (cons :selected (format nil "file://~A" (namestring fname))))
+    (be::open-file (cons :selected (%file-uri fname)))
     (be::adding-children model)
 
     (process-event experimental-window :resize '(710 420))
@@ -294,8 +294,70 @@
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))))
 
+(test single-line-moving-left2
+  "single line jumping to End and Home"
+  (with-fixture prepare-text ((file-single-line-fname))
+    (let ((children (char-kids model)))
+      (is (= 13 (length children))))
+    (is (eq 'be::basic-editor-model (type-of model)))
+    (is (equal (subseq loaded-text 0 13) (format nil "Ala ma kota.~%")))
+
+    (snapshot experimental-window "loaded")
+    (is (zerop (be::row (be::cursor model))))
+    (is (zerop (be::col (be::cursor model))))
+
+    (process-event experimental-window :key-pressed '("" "End" 115 nil))
+    (is (zerop (be::row (be::cursor model))))
+    (is (= 12 (be::col (be::cursor model))))
+
+    (process-event experimental-window :key-pressed '("" "Home" 110 nil))
+    (is (zerop (be::row (be::cursor model))))
+    (is (zerop (be::col (be::cursor model))))))
+
+(test single-line-moving-left3
+  "single line moving left with End, Left, Return, and Home"
+  (with-fixture prepare-text ((file-single-line-fname))
+    (let ((children (char-kids model)))
+      (is (= 13 (length children))))
+    (is (eq 'be::basic-editor-model (type-of model)))
+    (is (equal loaded-text (format nil "Ala ma kota.~%")))
+
+    (snapshot experimental-window "loaded")
+    (is (zerop (be::row (be::cursor model))))
+    (is (zerop (be::col (be::cursor model))))
+    (is (zerop (be::find-cursor-position model)))
+
+    (process-event experimental-window :key-pressed '("" "End" 115 nil))
+    (is (zerop (be::row (be::cursor model))))
+    (is (= 12 (be::col (be::cursor model))))
+    (is (= 12 (be::find-cursor-position model)))
+
+    (process-event experimental-window :key-pressed '("" "Left" 113 nil))
+    (is (zerop (be::row (be::cursor model))))
+    (is (= 11 (be::col (be::cursor model))))
+
+    (is (equal (sycamore:rope-string (be::text model)) (format nil "Ala ma kota.~%")))
+    (loop for x from 1 to 4 do
+      (process-event experimental-window :key-pressed '("" "Left" 113 nil)))
+    (is (zerop (be::row (be::cursor model))))
+    (is (= 7 (be::col (be::cursor model))))
+    (is (= 7 (be::find-cursor-position model)))
+
+    (process-event experimental-window :key-pressed '("
+" "Return" 36 nil))
+    (is (= 1 (be::row (be::cursor model))))
+    (is (zerop (be::col (be::cursor model))))
+    (is (equal (sycamore:rope-string (be::text model)) (format nil "Ala ma ~%kota.~%")))
+    (is (= 8 (be::find-cursor-position model)))
+
+    (process-event experimental-window :key-pressed '("" "Home" 110 nil))
+    (is (= 1 (be::row (be::cursor model))))
+    (is (zerop (be::col (be::cursor model))))))
+
+(in-suite basic-editor-text-pressing-enter)
+
 (test single-line-moving-left-pressing-enter
-  "single line moving left"
+  "single line moving left then pressing enter"
   (with-fixture prepare-text ((file-single-line-fname))
     (let ((children (char-kids model)))
       (is (= 13 (length children))))
@@ -384,68 +446,6 @@
       (is (zerop (be::row (be::cursor model))))
       (is (= col (be::col (be::cursor model))))
       (is (equal (sycamore:rope-string (be::text model)) (format nil "Ala ma kota.~%"))))))
-
-(in-suite basic-editor-text-pressing-enter)
-
-(test single-line-moving-left2
-  "single line moving left2"
-  (with-fixture prepare-text ((file-single-line-fname))
-    (let ((children (char-kids model)))
-      (is (= 13 (length children))))
-    (is (eq 'be::basic-editor-model (type-of model)))
-    (is (equal (subseq loaded-text 0 13) (format nil "Ala ma kota.~%")))
-
-    (snapshot experimental-window "loaded")
-    (is (zerop (be::row (be::cursor model))))
-    (is (zerop (be::col (be::cursor model))))
-
-    (process-event experimental-window :key-pressed '("" "End" 115 nil))
-    (is (zerop (be::row (be::cursor model))))
-    (is (= 12 (be::col (be::cursor model))))
-
-    (process-event experimental-window :key-pressed '("" "Home" 110 nil))
-    (is (zerop (be::row (be::cursor model))))
-    (is (zerop (be::col (be::cursor model))))))
-
-(test single-line-moving-left3
-  "single line moving left 3"
-  (with-fixture prepare-text ((file-single-line-fname))
-    (let ((children (char-kids model)))
-      (is (= 13 (length children))))
-    (is (eq 'be::basic-editor-model (type-of model)))
-    (is (equal loaded-text (format nil "Ala ma kota.~%")))
-
-    (snapshot experimental-window "loaded")
-    (is (zerop (be::row (be::cursor model))))
-    (is (zerop (be::col (be::cursor model))))
-    (is (zerop (be::find-cursor-position model)))
-
-    (process-event experimental-window :key-pressed '("" "End" 115 nil))
-    (is (zerop (be::row (be::cursor model))))
-    (is (= 12 (be::col (be::cursor model))))
-    (is (= 12 (be::find-cursor-position model)))
-
-    (process-event experimental-window :key-pressed '("" "Left" 113 nil))
-    (is (zerop (be::row (be::cursor model))))
-    (is (= 11 (be::col (be::cursor model))))
-
-    (is (equal (sycamore:rope-string (be::text model)) (format nil "Ala ma kota.~%")))
-    (loop for x from 1 to 4 do
-      (process-event experimental-window :key-pressed '("" "Left" 113 nil)))
-    (is (zerop (be::row (be::cursor model))))
-    (is (= 7 (be::col (be::cursor model))))
-    (is (= 7 (be::find-cursor-position model)))
-
-    (process-event experimental-window :key-pressed '("
-" "Return" 36 nil))
-    (is (= 1 (be::row (be::cursor model))))
-    (is (zerop (be::col (be::cursor model))))
-    (is (equal (sycamore:rope-string (be::text model)) (format nil "Ala ma ~%kota.~%")))
-    (is (= 8 (be::find-cursor-position model)))
-
-    (process-event experimental-window :key-pressed '("" "Home" 110 nil))
-    (is (= 1 (be::row (be::cursor model))))
-    (is (zerop (be::col (be::cursor model))))))
 
 (in-suite basic-editor-text)
 
