@@ -58,9 +58,10 @@
       (:pressed
        (destructuring-bind ((button x y)) args
          (gui-app:mouse-button-pressed button)
+         ;; FIX: use mouse-buttons (list of held buttons) instead of removed mouse-button
          (warn "mouse state ~S ~S"
                (when gui-app:*lisp-app*
-                 (gui-app:mouse-button gui-app:*lisp-app*))
+                 (gui-app:mouse-buttons gui-app:*lisp-app*))
                (list button x y))
          (let ((char-child-found (%find-character-under-mouse model)))
            (when char-child-found
@@ -71,9 +72,10 @@
       (:released
        (destructuring-bind ((button x y)) args
          (gui-app:mouse-button-released button)
+         ;; FIX: use mouse-buttons (list of held buttons) instead of removed mouse-button
          (warn "mouse state released ~S ~S"
                (when gui-app:*lisp-app*
-                 (gui-app:mouse-button gui-app:*lisp-app*))
+                 (gui-app:mouse-buttons gui-app:*lisp-app*))
                (list button x y))))
       (:scroll
        nil)
