@@ -215,9 +215,10 @@
   (assert (typep model 'basic-editor-model))
   (let* ((world (world model))
          (content-w (max 20 (- (or (width world) 400) 40)))
-         (mouse-btn (if gui-app:*lisp-app*
-                        (gui-app:mouse-button gui-app:*lisp-app*)
-                        0))
+         ;; FIX: use mouse-buttons (list of held buttons) instead of the removed mouse-button
+         (mouse-btns (if gui-app:*lisp-app*
+                         (gui-app:mouse-buttons gui-app:*lisp-app*)
+                         nil))
          (cursor-cons (cursor-position (cursor model)))
          (vp (view-port model)))
     (add-children world
@@ -228,8 +229,8 @@
                                   :height 30
                                   :color "white"
                                   :wrap 'truncate
-                                  :text (format nil "Heading , mouse button ~S, wrap ~S"
-                                                mouse-btn
+                                  :text (format nil "Heading , mouse buttons ~S, wrap ~S"
+                                                mouse-btns
                                                 (text-wrap model)))
 
                    (adding-children-viewport model world)
