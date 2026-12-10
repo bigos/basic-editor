@@ -257,12 +257,6 @@
        (gui-menu:build-items
         (gui-menu:prepare-item-simple lisp-window app menu "Quit" "quit"))))
      (gui-menu:prepare-submenu
-      "View"
-      (gui-menu:prepare-section
-       nil
-       (gui-menu:build-items
-        (gui-menu:prepare-item-simple lisp-window app menu "Toggle Line Numbers" "toggle-line-numbers"))))
-     (gui-menu:prepare-submenu
       "Help"
       (gui-menu:prepare-section
        nil

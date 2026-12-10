@@ -174,13 +174,10 @@
   (let* ((world-w (or (width world) 400))
          (world-h (or (height world) 200))
          (view-h (max 20 (- world-h 60)))
-         (linenum-container (make-node 20 120 120 view-h "red"))
          (text-container (make-node 20
                                     340
                                     (max 20 (- world-w 40
-                                               (if (show-line-numbers model)
-                                                   (width linenum-container)
-                                                   0)))
+                                               0))
                                     view-h
                                     "yellow"))
          (calculated-characters (calculate-chars model
@@ -189,26 +186,11 @@
     (add-children text-container (getf calculated-characters :chars))
     (add-children text-container (getf calculated-characters :cursor))
 
-    (when (show-line-numbers model)
-      (add-children linenum-container
-                    (loop for lc in (boxes:children text-container)
-                          when (and (typep lc 'basic-editor-character)
-                                    (zerop (trim-col lc)))
-                            collect (make-instance 'node-text
-                                                   :coordinates-relative
-                                                   (make-coordinates-relative
-                                                    10
-                                                    (boxes:y (boxes:coordinates-relative lc)))
-                                                   :width 80
-                                                   :height 15
-                                                   :color "white"
-                                                   :wrap 'truncate
-                                                   :text (format nil "~S" (1+ (trim-row lc)))))))
+
 
     (let ((viewport-row (make-node-right 20 340 (max 20 (- world-w 40)) view-h "black")))
       (add-children viewport-row
-                    (append (when (show-line-numbers model) (list linenum-container))
-                            (list text-container)))
+                    (list text-container))
       viewport-row)))
 
 (defun adding-children (model)
