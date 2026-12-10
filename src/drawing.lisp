@@ -191,7 +191,12 @@
          (line-start (if last-nl (1+ last-nl) 0))
          (line (1+ (count #\Newline text :end pos)))
          (col (1+ (- pos line-start)))
-         (total-lines (1+ (count #\Newline text))))
+         (nl-count (count #\Newline text))
+         (ends-with-nl-p (and (plusp len)
+                              (char= #\Newline (char text (1- len)))))
+         (total-lines (if (zerop len)
+                          0
+                          (+ nl-count (if ends-with-nl-p 0 1)))))
     (values line col total-lines)))
 
 (defun adding-children (model)
