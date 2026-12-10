@@ -14,17 +14,18 @@
   default)
 
 ;;; minimal window -------------------------------------------------------------
-(defparameter *basic-editor-model* nil)
-
 (defun print-object-inner (obj stream)
   (print-unreadable-object (obj stream :type t :identity t)
+    #+sbcl
     (format stream "~a"
             (loop for sl in (sb-mop:class-slots (class-of obj))
                   for slot-name = (sb-mop:slot-definition-name sl)
                   collect (cons slot-name
                                 (if (slot-boundp obj slot-name)
                                     (format nil "~S" (slot-value obj slot-name))
-                                    (format nil "---unbound---")))))))
+                                    "---unbound---"))))
+    #-sbcl
+    (format stream "~S" (type-of obj))))
 
 (defmethod print-object ((obj basic-editor-character) stream)
   (print-unreadable-object (obj stream :type t :identity t)
