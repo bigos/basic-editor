@@ -117,10 +117,6 @@
          (format t "keyboard selected wrap toggle~%")
          (wrap-toggle model))
 
-        ((match-key "l" '(:ALT))
-         (format t "keyboard selected toggle LINE numbers~%")
-         (line-numbers-toggle model))
-
         ((match-key "Home" '(:ALT))
          (format t "keyboard selected Alt Home~%")
          (move-cursor-first-line-home model))

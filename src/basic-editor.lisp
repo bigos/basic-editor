@@ -84,7 +84,7 @@
 (defun model-characters (model)
   (let ((container (the-container model)))
     (when container
-      (let ((box-index (if (show-line-numbers model) 1 0))
+      (let ((box-index 0)
             (container-children (boxes:children container)))
         (when (< box-index (length container-children))
           (boxes:children (elt container-children box-index)))))))
@@ -126,10 +126,6 @@
                             (:trim :wrap)
                             (:wrap :trim)
                             (:word-wrap :trim))))
-
-(defmethod line-numbers-toggle ((model basic-editor-model))
-  (setf (show-line-numbers model) (not (show-line-numbers model)))
-  (warn "toggled showing lines to ~S" (show-line-numbers model)))
 
 (defun sample-text-stats (model)
   (let* ((text (%text->string (text model)))

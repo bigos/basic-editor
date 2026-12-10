@@ -176,8 +176,7 @@
          (view-h (max 20 (- world-h 60)))
          (text-container (make-node 20
                                     340
-                                    (max 20 (- world-w 40
-                                               0))
+                                    (max 20 (- world-w 40))
                                     view-h
                                     "yellow"))
          (calculated-characters (calculate-chars model
@@ -205,16 +204,6 @@
          (vp (view-port model)))
     (add-children world
                   (list
-                   (make-instance 'node-text
-                                  :coordinates-relative (make-coordinates-relative 10 50)
-                                  :width content-w
-                                  :height 30
-                                  :color "white"
-                                  :wrap 'truncate
-                                  :text (format nil "Heading , mouse buttons ~S, wrap ~S"
-                                                mouse-btns
-                                                (text-wrap model)))
-
                    (adding-children-viewport model world)
 
                    (make-instance 'node-text

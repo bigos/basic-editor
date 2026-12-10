@@ -31,8 +31,6 @@
       ((equalp action "quit")
        (format t "menu selected quit~%")
        (gui-window-gtk:close-all-windows-and-quit))
-      ((equalp action "toggle-line-numbers")
-       (line-numbers-toggle model))
       ((equalp action "about")
        (format t "menu selected about~%")
        (gui-window-gtk:present-about-dialog (about-dialog)))
