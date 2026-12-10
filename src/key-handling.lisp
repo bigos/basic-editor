@@ -60,6 +60,19 @@
     (setf (boxes:children (world model)) nil)
     (adding-children model)))
 
+(defun %max-scroll-line (model)
+  (let ((last (and (text-structure model)
+                   (last-row (text-structure model)))))
+    (if last
+        (max 0 (row last))
+        0)))
+
+(defun %max-scroll-column (model)
+  (let ((vp (view-port model)))
+    (if (and vp (max-column vp))
+        (max 0 (max-column vp))
+        0)))
+
 (defun handle-key-pressed (entered key-name key-code mods lisp-window)
   (%log-key-press entered key-name key-code mods)
   (labels ((match-key (name &optional mod-keys)
@@ -154,6 +167,12 @@
                     (1+ (first-column vp))))
          (%refresh-view-after-scroll model))
 
+        ((match-key "f" '(:CTRL))
+         (setf (first-column vp)
+               (min (%max-scroll-column model)
+                    (1+ (first-column vp))))
+         (%refresh-view-after-scroll model))
+
         ((match-key "b" '(:CTRL))
          (setf (first-column vp) (max 0 (1- (first-column vp))))
          (%refresh-view-after-scroll model))
@@ -198,16 +217,3 @@
          (if (equal entered "")
              (format t "unhandled key ~S~%" (list entered key-name key-code mods))
              (insert-character-at-cursor model entered key-name)))))))
-
-(defun %max-scroll-line (model)
-  (let ((last (and (text-structure model)
-                   (last-row (text-structure model)))))
-    (if last
-        (max 0 (row last))
-        0)))
-
-(defun %max-scroll-column (model)
-  (let ((vp (view-port model)))
-    (if (and vp (max-column vp))
-        (max 0 (max-column vp))
-        0)))
