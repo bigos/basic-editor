@@ -612,3 +612,19 @@
       (dotimes (_ (+ max-col 10))
         (process-event experimental-window :key-pressed '("f" "f" 41 (:ctrl))))
       (is (<= (be::first-column (be::view-port model)) text-max-col)))))
+
+(test text-remains-a-rope-across-edits-and-deletes
+      "text stays a sycamore rope across new-file, insert, BackSpace, and Delete."
+      (with-fixture prepare-text ((file-single-line-fname))
+        (is (sy:ropep (be::text model)))
+        (process-event experimental-window :key-pressed '("!" "exclam" 10 nil))
+        (is (sy:ropep (be::text model)))
+        (process-event experimental-window :key-pressed '("" "BackSpace" 22 nil))
+        (is (sy:ropep (be::text model)))
+        (process-event experimental-window :key-pressed '("" "Delete" 119 nil))
+        (is (sy:ropep (be::text model)))
+        (be::new-file model)
+        (is (sy:ropep (be::text model)))
+        (process-event experimental-window :key-pressed '("" "BackSpace" 22 nil))
+        (process-event experimental-window :key-pressed '("" "Delete" 119 nil))
+        (is (sy:ropep (be::text model)))))
