@@ -574,3 +574,26 @@
     (is (null (be::valid-cursor-position model 0 1000)))
     (is (null (be::valid-cursor-position model 0 2)))
     (is (null (be::valid-cursor-position model 1 0)))))
+
+(in-suite basic-editor-cursor-validation)
+
+(test valid-cursor-position-checks-target-row-length-and-types
+  "valid-cursor-position checks column against target row and rejects non-integers."
+  (with-fixture prepare-text-no-window ((format nil "abcdef~%xy~%"))
+    (be::move-cursor-to model 0 5)
+    (is (eq t (be::valid-cursor-position model 1 2)))
+    (is (null (be::valid-cursor-position model 1 3)))
+    (is (null (be::valid-cursor-position model 0.5 0)))
+    (is (null (be::valid-cursor-position model 0 0.5)))))
+
+(in-suite basic-editor-text-scrolling)
+
+(test scroll-clamping-does-not-go-negative
+  "Ctrl-p, Ctrl-b, and Page_Up clamp first-line and first-column at 0."
+  (with-fixture prepare-text ((file-single-line-fname))
+    (process-event experimental-window :key-pressed '("p" "p" 33 (:ctrl)))
+    (is (= 0 (be::first-line (be::view-port model))))
+    (process-event experimental-window :key-pressed '("b" "b" 56 (:ctrl)))
+    (is (= 0 (be::first-column (be::view-port model))))
+    (process-event experimental-window :key-pressed '("" "Page_Up" 112 nil))
+    (is (= 0 (be::first-line (be::view-port model))))))

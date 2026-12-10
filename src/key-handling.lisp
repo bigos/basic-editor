@@ -25,12 +25,16 @@
   (warn "Ctrl-f = forwards character")
   (warn "-----------------------------------------"))
 
+(defparameter *log-key-presses* nil
+  "When non-nil, append key press events to /tmp/basic-editor-log-key-presses.txt.")
+
 (defun %log-key-press (entered key-name key-code mods)
-  (alexandria:write-string-into-file
-   (format nil "~S~%" (list entered key-name key-code mods))
-   "/tmp/basic-editor-log-key-presses.txt"
-   :if-exists :append
-   :if-does-not-exist :create))
+  (when *log-key-presses*
+    (alexandria:write-string-into-file
+     (format nil "~S~%" (list entered key-name key-code mods))
+     "/tmp/basic-editor-log-key-presses.txt"
+     :if-exists :append
+     :if-does-not-exist :create)))
 
 (defun %inspect-model-f9 (model)
   (warn "examine model ------------------------------")
