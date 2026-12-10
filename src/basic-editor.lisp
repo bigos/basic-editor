@@ -95,7 +95,7 @@
   (assert (equal "" (text model))))
 
 (defun new-file (model)
-  (setf (text model) "")
+  (setf (text model) (sy:rope ""))
   (reload-text-structure model)
   (setf (current-file model) nil))
 
@@ -220,9 +220,9 @@
                cur-pos
                (>= cur-pos 0)
                (< cur-pos (length text)))
-      (setf (text model) (concatenate 'string
-                                      (subseq text 0 cur-pos)
-                                      (subseq text (1+ cur-pos))))
+      (setf (text model) (sy:rope (concatenate 'string
+                                               (subseq text 0 cur-pos)
+                                               (subseq text (1+ cur-pos)))))
       (reload-text-structure model))))
 
 (defmethod insert-character-at-cursor ((model basic-editor-model) entered key-name)
@@ -232,10 +232,10 @@
                           entered))
          (text (%text->string (text model)))
          (safe-pos (max 0 (min cur-pos (length text)))))
-    (setf (text model) (concatenate 'string
-                                    (subseq text 0 safe-pos)
-                                    entered-key
-                                    (subseq text safe-pos)))
+    (setf (text model) (sy:rope (concatenate 'string
+                                            (subseq text 0 safe-pos)
+                                            entered-key
+                                            (subseq text safe-pos))))
     (reload-text-structure model)
     (move-cursor-to-position model (1+ safe-pos))))
 
