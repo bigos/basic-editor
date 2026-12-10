@@ -24,15 +24,6 @@
             (cairo:text-extents (format nil "~A" text))
           (list :xb xb :yb yb :width width :height height)))))
 
-(defun calculate-bwidth (model)
-  (assert (typep model 'basic-editor-model))
-  (let* ((font-size 18)
-         (text-for-size "pOly()/_")
-         (text-data (text-size text-for-size font-size))
-         (twidth (floor (/ (getf text-data :width)
-                           (length text-for-size)))))
-    twidth))
-
 (defun model-text-wrap (model)
   (eq (text-wrap model) :wrap))
 
@@ -187,8 +178,6 @@
     (add-children text-container (getf calculated-characters :chars))
     (add-children text-container (getf calculated-characters :cursor))
 
-
-
     (let ((viewport-row (make-node-right 20 340 (max 20 (- world-w 40)) view-h "black")))
       (add-children viewport-row
                     (list text-container))
@@ -198,10 +187,6 @@
   (assert (typep model 'basic-editor-model))
   (let* ((world (world model))
          (content-w (max 20 (- (or (width world) 400) 40)))
-         ;; FIX: use mouse-buttons (list of held buttons) instead of the removed mouse-button
-         (mouse-btns (if gui-app:*lisp-app*
-                         (gui-app:mouse-buttons gui-app:*lisp-app*)
-                         nil))
          (cursor-cons (cursor-position (cursor model)))
          (vp (view-port model)))
     (add-children world
