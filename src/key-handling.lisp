@@ -124,7 +124,9 @@
          (%refresh-view-after-scroll model))
 
         ((match-key "n" '(:CTRL))
-         (incf (first-line vp))
+         (setf (first-line vp)
+               (min (%max-scroll-line model)
+                    (1+ (first-line vp))))
          (%refresh-view-after-scroll model))
 
         ((or (match-key "Page_Up")
@@ -135,10 +137,22 @@
            (move-cursor-to model fl 0)))
 
         ((match-key "Page_Down")
-         (let ((fl (+ (first-line vp)
-                      (find-page-rows model))))
+         (let* ((pr (find-page-rows model))
+                (step (if (plusp pr) pr 1))
+                (fl (min (%max-scroll-line model)
+                         (+ (first-line vp) step))))
            (setf (first-line vp) fl)
            (move-cursor-to model fl 0)))
+
+        ((match-key "b" '(:CTRL))
+         (setf (first-column vp) (max 0 (1- (first-column vp))))
+         (%refresh-view-after-scroll model))
+
+        ((match-key "f" '(:CTRL))
+         (setf (first-column vp)
+               (min (%max-scroll-column model)
+                    (1+ (first-column vp))))
+         (%refresh-view-after-scroll model))
 
         ((match-key "b" '(:CTRL))
          (setf (first-column vp) (max 0 (1- (first-column vp))))
@@ -184,3 +198,16 @@
          (if (equal entered "")
              (format t "unhandled key ~S~%" (list entered key-name key-code mods))
              (insert-character-at-cursor model entered key-name)))))))
+
+(defun %max-scroll-line (model)
+  (let ((last (and (text-structure model)
+                   (last-row (text-structure model)))))
+    (if last
+        (max 0 (row last))
+        0)))
+
+(defun %max-scroll-column (model)
+  (let ((vp (view-port model)))
+    (if (and vp (max-column vp))
+        (max 0 (max-column vp))
+        0)))
