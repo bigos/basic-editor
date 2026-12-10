@@ -173,7 +173,9 @@
   (assert (typep world 'boxes:node))
   (let* ((world-w (or (width world) 400))
          (world-h (or (height world) 200))
-         (view-h (max 20 (- world-h 60)))
+         (status-h 30)
+         (bottom-margin 0)
+         (view-h (max 20 (- world-h status-h bottom-margin)))
          (text-container (make-node 20
                                     340
                                     (max 20 (- world-w 40))
