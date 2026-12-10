@@ -9,10 +9,6 @@
 ;; (setf *break-on-signals* t)
 ;; (setf *print-circle* t)
 
-(defun pseudo (default &rest rest-args)
-  (warn "running pseudo ~S" (list default rest-args))
-  default)
-
 ;;; minimal window -------------------------------------------------------------
 (defun print-object-inner (obj stream)
   (print-unreadable-object (obj stream :type t :identity t)
@@ -62,15 +58,6 @@
                        (row r)
                        rtext)))))
 
-(defun print-hash-text-stats (model hash)
-  (assert (typep model 'basic-editor-model))
-  (let ((txt (%text->string (text model))))
-    (loop for r being the hash-value of hash
-          do (let ((rtext (row-text r txt)))
-               (format t "row ~S - ~S~%"
-                       (row r)
-                       rtext)))))
-
 (defmethod row-text ((row text-row) text)
   (let ((str (%text->string text)))
     (subseq str
@@ -100,9 +87,6 @@
   (setf (current-file model) nil))
 
 ;;; ----------------------------------------------------------------------------
-(defmethod first-row ((text-structure text-structure))
-  (gethash 0 (data text-structure)))
-
 (defmethod previous-row ((text-structure text-structure) (cursor cursor))
   (gethash (1- (row cursor)) (data text-structure)))
 

@@ -9,7 +9,3 @@
 
 (defparameter *basic-editor-model* nil
   "The current editor model instance, set by MAIN.")
-
-(defparameter *boundary-kilobyte* (expt 2 10))
-(defparameter *boundary-megabyte* (expt 2 20))
-(defparameter *boundary-gigabyte* (expt 2 30))
