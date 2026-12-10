@@ -6,7 +6,8 @@
   :depends-on (#:clops-gui
                #:sycamore
                #:serapeum
-               #:cl-glib #:cl-cairo2
+               #:cl-glib
+               #:cl-cairo2
                #:defclass-std)
   :pathname "src/"
   :serial t
@@ -24,7 +25,7 @@
 
 (defsystem "basic-editor/tests"
   :description "Tests for basic-editor"
-  :depends-on ("basic-editor" "fiveam")
+  :depends-on (#:basic-editor #:fiveam)
   :pathname "tests/"
   :serial t
   :components ((:module "example_texts"
@@ -40,5 +41,5 @@
                (:file "packages")
                (:file "basic-editor-tests"))
   :perform (test-op (op c)
-                    (unless (uiop:symbol-call :basic-editor-test :run-suite)
-                      (error "basic-editor tests failed"))))
+            (unless (uiop:symbol-call :basic-editor-test '#:run-suite)
+              (error "basic-editor tests failed"))))
