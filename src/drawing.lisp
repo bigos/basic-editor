@@ -183,31 +183,38 @@
                     (list text-container))
       viewport-row)))
 
+(defun %logical-line-col-and-count (model)
+  (let* ((text (%text->string (text model)))
+         (len (length text))
+         (pos (max 0 (min (or (text-position (cursor model)) 0) len)))
+         (last-nl (position #\Newline text :end pos :from-end t))
+         (line-start (if last-nl (1+ last-nl) 0))
+         (line (1+ (count #\Newline text :end pos)))
+         (col (1+ (- pos line-start)))
+         (total-lines (1+ (count #\Newline text))))
+    (values line col total-lines)))
+
 (defun adding-children (model)
   (assert (typep model 'basic-editor-model))
   (let* ((world (world model))
-         (content-w (max 20 (- (or (width world) 400) 40)))
-         (cursor-cons (cursor-position (cursor model)))
-         (vp (view-port model)))
-    (add-children world
-                  (list
-                   (adding-children-viewport model world)
+         (content-w (max 20 (- (or (width world) 400) 40))))
+    (multiple-value-bind (line col total-lines)
+        (%logical-line-col-and-count model)
+      (add-children world
+                    (list
+                     (adding-children-viewport model world)
 
-                   (make-instance 'node-text
-                                  :coordinates-relative (make-coordinates-relative 10 50)
-                                  :width content-w
-                                  :height 30
-                                  :color "white"
-                                  :wrap 'truncate
-                                  :text (format nil
-                                                "rowcols ~S ~S, fl ~S, fc ~S"
-                                                (format nil "[~S ~S]"
-                                                        (car cursor-cons)
-                                                        (cdr cursor-cons))
-                                                (list :lines (lines vp)
-                                                      :max-column (max-column vp))
-                                                (first-line vp)
-                                                (first-column vp)))))))
+                     (make-instance 'node-text
+                                    :coordinates-relative (make-coordinates-relative 10 50)
+                                    :width content-w
+                                    :height 30
+                                    :color "white"
+                                    :wrap 'truncate
+                                    :text (format nil
+                                                  "Line ~D, column ~D - ~D lines"
+                                                  line
+                                                  col
+                                                  total-lines)))))))
 
 (defmethod draw-window ((window basic-editor-window))
   (let ((cv 0.95))
