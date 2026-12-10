@@ -599,15 +599,16 @@
     (is (= 0 (be::first-line (be::view-port model))))))
 
 (test scroll-clamping-does-not-exceed-upper-bounds
-      "Ctrl-n, Page_Down, and Ctrl-f clamp first-line and first-column at upper bounds."
-      (with-fixture prepare-text ((file-three-lines-fname))
-        (let ((max-row (be::row (be::last-row (be::text-structure model)))))
-          (dotimes (_ (+ max-row 5))
-            (process-event experimental-window :key-pressed '("n" "n" 49 (:ctrl))))
-          (is (<= (be::first-line (be::view-port model)) max-row))
-          (process-event experimental-window :key-pressed '("" "Page_Down" 117 nil))
-          (is (<= (be::first-line (be::view-port model)) max-row)))
-        (let ((max-col (be::max-column (be::view-port model))))
-          (dotimes (_ (+ max-col 10))
-            (process-event experimental-window :key-pressed '("f" "f" 41 (:ctrl))))
-          (is (<= (be::first-column (be::view-port model)) max-col)))))
+  "Ctrl-n, Page_Down, and Ctrl-f clamp first-line and first-column at upper bounds."
+  (with-fixture prepare-text ((file-three-lines-fname))
+    (let ((max-row (be::row (be::last-row (be::text-structure model)))))
+      (dotimes (_ (+ max-row 5))
+        (process-event experimental-window :key-pressed '("n" "n" 49 (:ctrl))))
+      (is (<= (be::first-line (be::view-port model)) max-row))
+      (process-event experimental-window :key-pressed '("" "Page_Down" 117 nil))
+      (is (<= (be::first-line (be::view-port model)) max-row)))
+    (let* ((max-col (be::max-column (be::view-port model)))
+           (text-max-col (max 0 (1- (length (be::%text->string (be::text model)))))))
+      (dotimes (_ (+ max-col 10))
+        (process-event experimental-window :key-pressed '("f" "f" 41 (:ctrl))))
+      (is (<= (be::first-column (be::view-port model)) text-max-col)))))

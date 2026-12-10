@@ -68,10 +68,7 @@
         0)))
 
 (defun %max-scroll-column (model)
-  (let ((vp (view-port model)))
-    (if (and vp (max-column vp))
-        (max 0 (max-column vp))
-        0)))
+  (max 0 (1- (length (%text->string (text model))))))
 
 (defun handle-key-pressed (entered key-name key-code mods lisp-window)
   (%log-key-press entered key-name key-code mods)
