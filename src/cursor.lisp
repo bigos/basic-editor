@@ -60,11 +60,13 @@
   (reload-text-structure model)
   (let* ((ts (text-structure model))
          (last (last-row ts))
-         (current-row (current-row ts (cursor model))))
+         (target-row (nth-row ts row)))
     (and last
-         current-row
+         target-row
+         (integerp row)
+         (integerp col)
          (<= 0 row (row last))
-         (<= 0 col (max-col current-row)))))
+         (<= 0 col (max-col target-row)))))
 
 (defmethod move-cursor-to ((model basic-editor-model) row col)
   (warn "clicked to move cursor to ~S ~S" row col)
