@@ -116,7 +116,7 @@
          (move-cursor-last-line-end model))
 
         ((match-key "p" '(:CTRL))
-         (decf (first-line vp))
+         (setf (first-line vp) (max 0 (1- (first-line vp))))
          (%refresh-view-after-scroll model))
 
         ((match-key "n" '(:CTRL))
@@ -125,8 +125,8 @@
 
         ((or (match-key "Page_Up")
              (match-key "Page Up"))
-         (let ((fl (- (first-line vp)
-                      (find-page-rows model))))
+         (let ((fl (max 0 (- (first-line vp)
+                             (find-page-rows model)))))
            (setf (first-line vp) fl)
            (move-cursor-to model fl 0)))
 
@@ -137,7 +137,7 @@
            (move-cursor-to model fl 0)))
 
         ((match-key "b" '(:CTRL))
-         (decf (first-column vp))
+         (setf (first-column vp) (max 0 (1- (first-column vp))))
          (%refresh-view-after-scroll model))
 
         ((match-key "f" '(:CTRL))
