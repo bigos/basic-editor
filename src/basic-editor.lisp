@@ -79,7 +79,7 @@
 
 (defmethod the-container ((model basic-editor-model))
   (when (world model)
-    (nth 1 (boxes:children (world model)))))
+    (first (boxes:children (world model)))))
 
 (defun model-characters (model)
   (let ((container (the-container model)))
