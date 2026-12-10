@@ -11,7 +11,6 @@
   (warn "F7 = stats")
   (warn "F8 = debug")
   (warn "F9 = examine model")
-  (warn "Alt-l = toggle line numbers")
   (warn "Alt-n = new file")
   (warn "Alt-f = open file")
   (warn "Alt-s = save file")
@@ -158,20 +157,6 @@
          (setf (first-column vp)
                (min (%max-scroll-column model)
                     (1+ (first-column vp))))
-         (%refresh-view-after-scroll model))
-
-        ((match-key "f" '(:CTRL))
-         (setf (first-column vp)
-               (min (%max-scroll-column model)
-                    (1+ (first-column vp))))
-         (%refresh-view-after-scroll model))
-
-        ((match-key "b" '(:CTRL))
-         (setf (first-column vp) (max 0 (1- (first-column vp))))
-         (%refresh-view-after-scroll model))
-
-        ((match-key "f" '(:CTRL))
-         (incf (first-column vp))
          (%refresh-view-after-scroll model))
 
         ((match-key "Left")
