@@ -91,6 +91,10 @@
              (%inspect-model-f9 model)
              (warn "no text loaded")))
 
+        ((match-key "a" '(:CTRL))
+         (format t "keyboard selected select-all~%")
+         (select-all model))
+
         ((match-key "j" '(:CTRL))
          (insert-character-at-cursor model (format nil "~%") nil)
          (move-cursor-down model :ignored)

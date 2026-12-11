@@ -359,6 +359,15 @@
       (when (< s e)
         (values (subseq text s e) s e)))))
 
+(defun select-all (&optional (model *basic-editor-model*))
+  (when (and model (cursor model))
+    (let ((len (length (%text->string (text model)))))
+      (if (plusp len)
+          (progn
+            (setf (selection-anchor model) 0)
+            (move-cursor-to-position model len))
+          (clear-selection model)))))
+
 (defun clear-selection (model)
   (when model
     (setf (selection-anchor model) nil)))
