@@ -361,3 +361,44 @@
       (setf e (max s (min e len)))
       (when (< s e)
         (values (subseq text s e) s e)))))
+
+(defun clear-selection (model)
+  (when model
+    (setf (selection-anchor model) nil)))
+
+(defun ensure-selection-anchor (model)
+  (when (and model
+             (null (selection-anchor model))
+             (cursor model))
+    (setf (selection-anchor model)
+          (or (text-position (cursor model)) 0))))
+
+(defun selection-range (model)
+  (when (and model
+             (selection-anchor model)
+             (cursor model)
+             (text-position (cursor model)))
+    (let* ((a (selection-anchor model))
+           (b (text-position (cursor model)))
+           (start (min a b))
+           (end (max a b)))
+      (when (< start end)
+        (cons start end)))))
+
+(defun copy-selection (&optional (model *basic-editor-model*))
+  (let ((range (selection-range model)))
+    (when range
+      (multiple-value-bind (str s e)
+          (selected-text-and-range model (car range) (cdr range))
+        (declare (ignore s e))
+        (when str
+          (copy-text-to-clipboard str))))))
+
+(defun cut-selection (&optional (model *basic-editor-model*))
+  (let ((range (selection-range model)))
+    (when range
+      (multiple-value-bind (str s e)
+          (selected-text-and-range model (car range) (cdr range))
+        (when str
+          (cut-text-to-clipboard str model s e)
+          (clear-selection model))))))
