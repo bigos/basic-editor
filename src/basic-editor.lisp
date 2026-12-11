@@ -301,6 +301,22 @@
     (move-cursor-to-position model (1+ safe-pos))
     (clear-selection model)))
 
+(defmethod insert-string-at-cursor ((model basic-editor-model) str)
+  (when (and model (cursor model) (stringp str) (plusp (length str)))
+    (let ((sel (selection-range model)))
+      (when sel
+        (delete-range model (car sel) (cdr sel))))
+    (let* ((cur-pos (or (text-position (cursor model)) 0))
+           (text (%text->string (text model)))
+           (safe-pos (max 0 (min cur-pos (length text)))))
+      (setf (text model) (sy:rope (concatenate 'string
+                                               (subseq text 0 safe-pos)
+                                               str
+                                               (subseq text safe-pos))))
+      (reload-text-structure model)
+      (move-cursor-to-position model (+ safe-pos (length str)))
+      (clear-selection model))))
+
 (defun paste-from-clipboard (&optional (model *basic-editor-model*))
   (when model
     (gui-window-gtk:clipboard-read-text
