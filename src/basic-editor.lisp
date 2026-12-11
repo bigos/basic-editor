@@ -297,3 +297,27 @@
     (process-event ew :motion-enter '(0 0))
     (process-event ew :motion '(10 10))
     nil))
+
+;;; =========================== clipboard ======================================
+(defmethod insert-string-at-cursor ((model basic-editor-model) str)
+  (when (and model (cursor model) (stringp str) (plusp (length str)))
+    (let* ((cur-pos (or (text-position (cursor model)) 0))
+           (text (%text->string (text model)))
+           (safe-pos (max 0 (min cur-pos (length text)))))
+      (setf (text model) (sy:rope (concatenate 'string
+                                               (subseq text 0 safe-pos)
+                                               str
+                                               (subseq text safe-pos))))
+      (reload-text-structure model)
+      (move-cursor-to-position model (+ safe-pos (length str))))))
+
+(defun paste-from-clipboard (&optional (model *basic-editor-model*))
+  (when model
+    (gui-window-gtk:clipboard-read-text
+     (lambda (txt)
+       (when (and txt (plusp (length txt)))
+         (insert-string-at-cursor model txt))))))
+
+(defun copy-text-to-clipboard (str)
+  (when (stringp str)
+    (gui-window-gtk:clipboard-set-text str)))
