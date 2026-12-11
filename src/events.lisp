@@ -28,6 +28,17 @@
       ((equalp action "save-as")
        (format t "menu selected save-as~%")
        (file-save-selector))
+      ((equalp action "cut")
+       (format t "menu selected cut~%")
+       ;; call cut-text-to-clipboard with selected text, model, start, end
+       )
+      ((equalp action "copy")
+       (format t "menu selected copy~%")
+       ;; call copy-text-to-clipboard with selected text
+       )
+      ((equalp action "paste")
+       (format t "menu selected paste~%")
+       (paste-from-clipboard model))
       ((equalp action "quit")
        (format t "menu selected quit~%")
        (gui-window-gtk:close-all-windows-and-quit))

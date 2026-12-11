@@ -237,6 +237,15 @@
        (gui-menu:build-items
         (gui-menu:prepare-item-simple lisp-window app menu "Quit" "quit"))))
      (gui-menu:prepare-submenu
+      "Edit"
+      (gui-menu:prepare-section
+       nil
+       (gui-menu:build-items
+        (gui-menu:prepare-item-simple lisp-window app menu "Cut" "cut")
+        (gui-menu:prepare-item-simple lisp-window app menu "Copy" "copy")
+        (gui-menu:prepare-item-simple lisp-window app menu "Paste" "paste"))))
+
+     (gui-menu:prepare-submenu
       "Help"
       (gui-menu:prepare-section
        nil
@@ -321,3 +330,24 @@
 (defun copy-text-to-clipboard (str)
   (when (stringp str)
     (gui-window-gtk:clipboard-set-text str)))
+
+(defmethod delete-range ((model basic-editor-model) start end)
+  (let* ((text (%text->string (text model)))
+         (len (length text))
+         (s (max 0 (min start len)))
+         (e (max s (min end len))))
+    (when (< s e)
+      (let ((removed (subseq text s e)))
+        (setf (text model) (sy:rope (concatenate 'string
+                                                 (subseq text 0 s)
+                                                 (subseq text e))))
+        (reload-text-structure model)
+        (move-cursor-to-position model s)
+        removed))))
+
+(defun cut-text-to-clipboard (str &optional (model *basic-editor-model*) start end)
+  (when (stringp str)
+    (gui-window-gtk:clipboard-set-text str)
+    (when (and model start end)
+      (delete-range model start end))
+    str))
