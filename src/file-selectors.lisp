@@ -30,6 +30,7 @@
      (let* ((model *basic-editor-model*)
             (clean-filepath (extract-filepath current-file-pair))
             (text-content (alexandria:read-file-into-string clean-filepath)))
+       (clear-selection model)
        (setf (current-file model) (cons :selected (format nil "file://~A" clean-filepath)))
        (setf (text model) (sy:rope text-content))
        (reload-text-structure model)))))

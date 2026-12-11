@@ -118,10 +118,20 @@
 
         ((match-key "Home" '(:ALT))
          (format t "keyboard selected Alt Home~%")
+         (clear-selection model)
          (move-cursor-first-line-home model))
 
         ((match-key "End" '(:ALT))
          (format t "keyboard selected Alt End~%")
+         (clear-selection model)
+         (move-cursor-last-line-end model))
+
+        ((match-key "Home" '(:ALT :SHIFT))
+         (ensure-selection-anchor model)
+         (move-cursor-first-line-home model))
+
+        ((match-key "End" '(:ALT :SHIFT))
+         (ensure-selection-anchor model)
          (move-cursor-last-line-end model))
 
         ((match-key "p" '(:CTRL))
@@ -136,12 +146,31 @@
 
         ((or (match-key "Page_Up")
              (match-key "Page Up"))
+         (clear-selection model)
          (let ((fl (max 0 (- (first-line vp)
                              (find-page-rows model)))))
            (setf (first-line vp) fl)
            (move-cursor-to model fl 0)))
 
         ((match-key "Page_Down")
+         (clear-selection model)
+         (let* ((pr (find-page-rows model))
+                (step (if (plusp pr) pr 1))
+                (fl (min (%max-scroll-line model)
+                         (+ (first-line vp) step))))
+           (setf (first-line vp) fl)
+           (move-cursor-to model fl 0)))
+
+        ((or (match-key "Page_Up" '(:SHIFT))
+             (match-key "Page Up" '(:SHIFT)))
+         (ensure-selection-anchor model)
+         (let ((fl (max 0 (- (first-line vp)
+                             (find-page-rows model)))))
+           (setf (first-line vp) fl)
+           (move-cursor-to model fl 0)))
+
+        ((match-key "Page_Down" '(:SHIFT))
+         (ensure-selection-anchor model)
          (let* ((pr (find-page-rows model))
                 (step (if (plusp pr) pr 1))
                 (fl (min (%max-scroll-line model)
@@ -158,32 +187,36 @@
                (min (%max-scroll-column model)
                     (1+ (first-column vp))))
          (%refresh-view-after-scroll model))
+
         ((match-key "c" '(:CTRL))
          (format t "keyboard selected copy~%")
-         ;; call copy-text-to-clipboard with selected text once #3 is ready
-         )
+         (copy-selection model))
 
         ((match-key "x" '(:CTRL))
          (format t "keyboard selected cut~%")
-         ;; call cut-text-to-clipboard with selected text, model, start, end once #3 is ready
-         )
+         (cut-selection model))
 
         ((match-key "v" '(:CTRL))
          (format t "keyboard selected paste~%")
          (paste-from-clipboard model))
+
         ((match-key "Left")
+         (clear-selection model)
          (move-cursor-left model))
 
         ((match-key "Right")
+         (clear-selection model)
          (move-cursor-right model))
 
         ((match-key "Up")
+         (clear-selection model)
          (move-cursor-up model)
          (let ((cur-row (row (cursor model))))
            (when (< cur-row (first-line vp))
              (setf (first-line vp) cur-row))))
 
         ((match-key "Down")
+         (clear-selection model)
          (move-cursor-down model :ignored)
          (let ((pr (find-page-rows model))
                (cur-row (row (cursor model))))
@@ -191,17 +224,53 @@
              (setf (first-line vp) (- cur-row pr)))))
 
         ((match-key "Home")
+         (clear-selection model)
          (move-cursor-home model))
 
         ((match-key "End")
+         (clear-selection model)
+         (move-cursor-end model :ignored))
+
+        ((match-key "Left" '(:SHIFT))
+         (ensure-selection-anchor model)
+         (move-cursor-left model))
+
+        ((match-key "Right" '(:SHIFT))
+         (ensure-selection-anchor model)
+         (move-cursor-right model))
+
+        ((match-key "Up" '(:SHIFT))
+         (ensure-selection-anchor model)
+         (move-cursor-up model)
+         (let ((cur-row (row (cursor model))))
+           (when (< cur-row (first-line vp))
+             (setf (first-line vp) cur-row))))
+
+        ((match-key "Down" '(:SHIFT))
+         (ensure-selection-anchor model)
+         (move-cursor-down model :ignored)
+         (let ((pr (find-page-rows model))
+               (cur-row (row (cursor model))))
+           (when (> cur-row (+ (first-line vp) pr))
+             (setf (first-line vp) (- cur-row pr)))))
+
+        ((match-key "Home" '(:SHIFT))
+         (ensure-selection-anchor model)
+         (move-cursor-home model))
+
+        ((match-key "End" '(:SHIFT))
+         (ensure-selection-anchor model)
          (move-cursor-end model :ignored))
 
         ((match-key "Delete")
          (delete-character-at-cursor model))
 
         ((match-key "BackSpace")
-         (move-cursor-left model)
-         (delete-character-at-cursor model))
+         (if (selection-range model)
+             (delete-character-at-cursor model)
+             (progn
+               (move-cursor-left model)
+               (delete-character-at-cursor model))))
 
         (t
          (if (equal entered "")

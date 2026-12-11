@@ -82,6 +82,7 @@
   (assert (equal "" (text model))))
 
 (defun new-file (model)
+  (clear-selection model)
   (setf (text model) (sy:rope ""))
   (reload-text-structure model)
   (setf (current-file model) nil))
@@ -192,33 +193,6 @@
         (- last-r first-r)
         0)))
 
-;;; ----------------------------------------------------------------------------
-(defmethod delete-character-at-cursor ((model basic-editor-model))
-  (let* ((cur-pos (text-position (cursor model)))
-         (text (%text->string (text model))))
-    (when (and (not (string= text ""))
-               cur-pos
-               (>= cur-pos 0)
-               (< cur-pos (length text)))
-      (setf (text model) (sy:rope (concatenate 'string
-                                               (subseq text 0 cur-pos)
-                                               (subseq text (1+ cur-pos)))))
-      (reload-text-structure model))))
-
-(defmethod insert-character-at-cursor ((model basic-editor-model) entered key-name)
-  (let* ((cur-pos (or (text-position (cursor model)) 0))
-         (entered-key (if (equal key-name "Return")
-                          (format nil "~%")
-                          entered))
-         (text (%text->string (text model)))
-         (safe-pos (max 0 (min cur-pos (length text)))))
-    (setf (text model) (sy:rope (concatenate 'string
-                                            (subseq text 0 safe-pos)
-                                            entered-key
-                                            (subseq text safe-pos))))
-    (reload-text-structure model)
-    (move-cursor-to-position model (1+ safe-pos))))
-
 ;;; main =======================================================================
 (defun menu-bar (app lisp-window)
   (let ((menu (gio:make-menu)))
@@ -308,17 +282,24 @@
     nil))
 
 ;;; =========================== clipboard ======================================
-(defmethod insert-string-at-cursor ((model basic-editor-model) str)
-  (when (and model (cursor model) (stringp str) (plusp (length str)))
-    (let* ((cur-pos (or (text-position (cursor model)) 0))
-           (text (%text->string (text model)))
-           (safe-pos (max 0 (min cur-pos (length text)))))
-      (setf (text model) (sy:rope (concatenate 'string
-                                               (subseq text 0 safe-pos)
-                                               str
-                                               (subseq text safe-pos))))
-      (reload-text-structure model)
-      (move-cursor-to-position model (+ safe-pos (length str))))))
+(defmethod insert-character-at-cursor ((model basic-editor-model) entered key-name)
+  (when model
+    (let ((sel (selection-range model)))
+      (when sel
+        (delete-range model (car sel) (cdr sel)))))
+  (let* ((cur-pos (or (text-position (cursor model)) 0))
+         (entered-key (if (equal key-name "Return")
+                          (format nil "~%")
+                          entered))
+         (text (%text->string (text model)))
+         (safe-pos (max 0 (min cur-pos (length text)))))
+    (setf (text model) (sy:rope (concatenate 'string
+                                             (subseq text 0 safe-pos)
+                                             entered-key
+                                             (subseq text safe-pos))))
+    (reload-text-structure model)
+    (move-cursor-to-position model (1+ safe-pos))
+    (clear-selection model)))
 
 (defun paste-from-clipboard (&optional (model *basic-editor-model*))
   (when model
@@ -402,3 +383,20 @@
         (when str
           (cut-text-to-clipboard str model s e)
           (clear-selection model))))))
+
+(defmethod delete-character-at-cursor ((model basic-editor-model))
+  (let ((sel (selection-range model)))
+    (if sel
+        (progn
+          (delete-range model (car sel) (cdr sel))
+          (clear-selection model))
+        (let* ((cur-pos (text-position (cursor model)))
+               (text (%text->string (text model))))
+          (when (and (not (string= text ""))
+                     cur-pos
+                     (>= cur-pos 0)
+                     (< cur-pos (length text)))
+            (setf (text model) (sy:rope (concatenate 'string
+                                                     (subseq text 0 cur-pos)
+                                                     (subseq text (1+ cur-pos)))))
+            (reload-text-structure model))))))
