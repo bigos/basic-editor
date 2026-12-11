@@ -80,12 +80,11 @@
       (move-cursor-to-position model (1- pos)))))
 
 (defmethod move-cursor-right ((model basic-editor-model))
-  (let ((last (last-row (text-structure model))))
-    (when last
-      (move-cursor-to-position model
-                              (max (home last)
-                                   (min (1+ (text-position (cursor model)))
-                                        (1- (end last))))))))
+  (let* ((text (%text->string (text model)))
+         (len (length text))
+         (pos (or (text-position (cursor model)) 0)))
+    (when (< pos len)
+      (move-cursor-to-position model (1+ pos)))))
 
 (defmethod move-cursor-up ((model basic-editor-model))
   (let ((column (col (cursor model)))
