@@ -54,7 +54,8 @@
          (cur-col (and cur (col cur)))
          (vp (view-port model))
          (first-col (first-column vp))
-         (first-row (first-line vp)))
+         (first-row (first-line vp))
+         (sel (selection-range model)))
 
     (setf (wrap-at-column model) wrap-column)
 
@@ -108,10 +109,15 @@
                                    :coordinates-relative (make-coordinates-relative relx rely)
                                    :width bwidth
                                    :height bheight
-                                   :color (if (and (eql cur-row row)
-                                                   (eql cur-col col))
-                                              "red"
-                                              "pink")
+                                   :color (cond
+                                            ((and sel
+                                                  (<= (car sel) pos)
+                                                  (< pos (cdr sel)))
+                                             "cyan")
+                                            ((and (eql cur-row row)
+                                                  (eql cur-col col))
+                                             "red")
+                                            (t "pink"))
                                    :row row
                                    :col col
                                    :trim-row trim-row

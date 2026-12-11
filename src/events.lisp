@@ -30,12 +30,10 @@
        (file-save-selector))
       ((equalp action "cut")
        (format t "menu selected cut~%")
-       ;; call cut-text-to-clipboard with selected text, model, start, end
-       )
+       (cut-selection model))
       ((equalp action "copy")
        (format t "menu selected copy~%")
-       ;; call copy-text-to-clipboard with selected text
-       )
+       (copy-selection model))
       ((equalp action "paste")
        (format t "menu selected paste~%")
        (paste-from-clipboard model))
@@ -54,7 +52,19 @@
     (case event
       (:timeout
        nil)
-      ((:motion :motion-enter)
+      (:motion
+       (destructuring-bind ((x y)) args
+         (setf (mouse-position model) (cons x y))
+         (gui-app:mouse-motion-enter lisp-window x y)
+         (when (and gui-app:*lisp-app*
+                    (member 1 (gui-app:mouse-buttons gui-app:*lisp-app*))
+                    (selection-anchor model))
+           (let ((char-child-found (%find-character-under-mouse model)))
+             (when (and char-child-found (pos char-child-found))
+               (move-cursor-to model
+                               (row char-child-found)
+                               (col char-child-found)))))))
+      (:motion-enter
        (destructuring-bind ((x y)) args
          (setf (mouse-position model) (cons x y))
          (gui-app:mouse-motion-enter lisp-window x y)))
@@ -75,9 +85,12 @@
          (let ((char-child-found (%find-character-under-mouse model)))
            (when char-child-found
              (warn "clicked ready to move cursor ~S" char-child-found)
+             (clear-selection model)
              (move-cursor-to model
                              (row char-child-found)
-                             (col char-child-found))))))
+                             (col char-child-found))
+             (when (eql button 1)
+               (ensure-selection-anchor model))))))
       (:released
        (destructuring-bind ((button x y)) args
          (gui-app:mouse-button-released button)
