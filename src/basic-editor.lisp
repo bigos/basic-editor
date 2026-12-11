@@ -351,3 +351,13 @@
     (when (and model start end)
       (delete-range model start end))
     str))
+
+(defun selected-text-and-range (model start end)
+  (when (and model start end)
+    (let* ((text (%text->string (text model)))
+           (len (length text))
+           (s (max 0 (min start end len)))
+           (e (max start end)))
+      (setf e (max s (min e len)))
+      (when (< s e)
+        (values (subseq text s e) s e)))))

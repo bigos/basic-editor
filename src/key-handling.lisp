@@ -158,7 +158,19 @@
                (min (%max-scroll-column model)
                     (1+ (first-column vp))))
          (%refresh-view-after-scroll model))
+        ((match-key "c" '(:CTRL))
+         (format t "keyboard selected copy~%")
+         ;; call copy-text-to-clipboard with selected text once #3 is ready
+         )
 
+        ((match-key "x" '(:CTRL))
+         (format t "keyboard selected cut~%")
+         ;; call cut-text-to-clipboard with selected text, model, start, end once #3 is ready
+         )
+
+        ((match-key "v" '(:CTRL))
+         (format t "keyboard selected paste~%")
+         (paste-from-clipboard model))
         ((match-key "Left")
          (move-cursor-left model))
 
