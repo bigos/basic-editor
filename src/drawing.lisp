@@ -228,22 +228,24 @@
                                                   total-lines)))))))
 
 (defmethod draw-window ((window basic-editor-window))
-  (let ((cv 0.95))
-    (cairo:set-source-rgb cv cv cv))
-  (cairo:paint)
+  (let ((damage-rects (gui-drawing:active-damage-rects-for-window window)))
+    (gui-drawing:with-damage-clip (damage-rects)
+      (let ((cv 0.95))
+        (cairo:set-source-rgb cv cv cv))
+      (cairo:paint)
 
-  (let ((model *basic-editor-model*))
-    (if (world model)
-        (setf (children (world model)) nil
-              (width (world model)) (width window)
-              (height (world model)) (height window))
-        (setf (world model) (boxes:make-node-down
-                             0 0 (width window) (height window) "#cccccc88")))
+      (let ((model *basic-editor-model*))
+        (if (world model)
+            (setf (children (world model)) nil
+                  (width (world model)) (width window)
+                  (height (world model)) (height window))
+            (setf (world model) (boxes:make-node-down
+                                 0 0 (width window) (height window) "#cccccc88")))
 
-    (adding-children model)
-    (render (world model)))
+        (adding-children model)
+        (render (world model))))
 
-  (render-mouse window))
+    (render-mouse window)))
 
 (defun render-mouse (window)
   (let ((app gui-app:*lisp-app*))
