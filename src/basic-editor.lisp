@@ -260,7 +260,7 @@
                                     (uiop/os:implementation-identifier))
         :logo-icon-name "applications-development"))
 
-(defun main (&key (testing nil))
+(defun main (&key (testing nil) (background t))
   (setf
    gui-app:*client*
    (make-instance 'gui-app:client
@@ -286,7 +286,9 @@
         experimental-window)
       (progn
         (setf *environment* :development)
-        (gui-window-gtk:window-main (make-instance 'basic-editor-window)))))
+        (if background
+            (gui-window-gtk:window-main-async (make-instance 'basic-editor-window))
+            (gui-window-gtk:window-main (make-instance 'basic-editor-window))))))
 
 (-> experiment () null)
 (defun experiment ()
