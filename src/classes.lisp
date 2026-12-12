@@ -23,7 +23,7 @@
   (:documentation
    "A hash where the keys are row numbers starting at 0 and values are instances of text-row."))
 
-(defclass/std basic-editor-window (boxes:boxes-window)
+(defclass/std basic-editor-window (boxes:boxes-window gui-window:lisp-window)
   ())
 
 (defclass/std basic-editor-character (boxes:node-character)
