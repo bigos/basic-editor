@@ -4,6 +4,7 @@
   :license "PUBLIC DOMAIN"
   :homepage "https://github.com/bigos/basic-editor"
   :depends-on (#:clops-gui
+               #:clops-gui/boxes
                #:sycamore
                #:serapeum
                #:cl-glib
@@ -43,3 +44,6 @@
   :perform (test-op (op c)
             (unless (uiop:symbol-call :basic-editor-test '#:run-suite)
               (error "basic-editor tests failed"))))
+```[cite: 1, 11]
+
+Waiting for your next instruction before moving on.
