@@ -61,3 +61,9 @@
                    :documentation "Column threshold when wrapping text.")
    (selection-anchor :std nil
                      :documentation "Start offset of active selection, or NIL.")))
+
+(defmethod text ((model basic-editor-model))
+  (slot-value model 'text))
+
+(defmethod (setf text) (value (model basic-editor-model))
+  (setf (slot-value model 'text) value))
