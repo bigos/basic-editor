@@ -14,14 +14,12 @@
                 boxes-window
                 width
                 height
-                text
                 render
                 bchar
                 children
                 add-children
                 mouse-position
-                mouse-over-p
-                )
+                mouse-over-p)
   (:local-nicknames (#:sy #:sycamore))
   (:export
    main
@@ -31,5 +29,4 @@
    open-file
    cancel-open-file
    save-file
-   cancel-save-file
-   ))
+   cancel-save-file))

@@ -194,8 +194,13 @@
         0)))
 
 ;;; main =======================================================================
+(defun %gio-make-menu ()
+  (let* ((req (symbol-function (find-symbol "REQUIRE-NAMESPACE" :gir)))
+         (gio (funcall req "Gio" "2.0")))
+    (funcall (gir:nget gio "Menu" "new"))))
+
 (defun menu-bar (app lisp-window)
-  (let ((menu (gio:make-menu)))
+  (let ((menu (%gio-make-menu)))
     (gui-menu:build-menu
      menu
      (gui-menu:prepare-submenu
@@ -374,54 +379,4 @@
 
 (defun ensure-selection-anchor (model)
   (when (and model
-             (null (selection-anchor model))
-             (cursor model))
-    (setf (selection-anchor model)
-          (or (text-position (cursor model)) 0))))
-
-(defun selection-range (model)
-  (when (and model
-             (selection-anchor model)
-             (cursor model)
-             (text-position (cursor model)))
-    (let* ((a (selection-anchor model))
-           (b (text-position (cursor model)))
-           (start (min a b))
-           (end (max a b)))
-      (when (< start end)
-        (cons start end)))))
-
-(defun copy-selection (&optional (model *basic-editor-model*))
-  (let ((range (selection-range model)))
-    (when range
-      (multiple-value-bind (str s e)
-          (selected-text-and-range model (car range) (cdr range))
-        (declare (ignore s e))
-        (when str
-          (copy-text-to-clipboard str))))))
-
-(defun cut-selection (&optional (model *basic-editor-model*))
-  (let ((range (selection-range model)))
-    (when range
-      (multiple-value-bind (str s e)
-          (selected-text-and-range model (car range) (cdr range))
-        (when str
-          (cut-text-to-clipboard str model s e)
-          (clear-selection model))))))
-
-(defmethod delete-character-at-cursor ((model basic-editor-model))
-  (let ((sel (selection-range model)))
-    (if sel
-        (progn
-          (delete-range model (car sel) (cdr sel))
-          (clear-selection model))
-        (let* ((cur-pos (text-position (cursor model)))
-               (text (%text->string (text model))))
-          (when (and (not (string= text ""))
-                     cur-pos
-                     (>= cur-pos 0)
-                     (< cur-pos (length text)))
-            (setf (text model) (sy:rope (concatenate 'string
-                                                     (subseq text 0 cur-pos)
-                                                     (subseq text (1+ cur-pos)))))
-            (reload-text-structure model))))))
+             (null (selection-anchor model
