@@ -197,6 +197,7 @@
       (:key-pressed
        (destructuring-bind ((entered key-name key-code mods)) args
          (handle-key-pressed entered key-name key-code mods lisp-window)
+         (gui-window:steal-focus lisp-window)
          (%note-editor-full-damage lisp-window model)))
       (:menu-simple
        (destructuring-bind ((action)) args
