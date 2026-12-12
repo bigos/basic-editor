@@ -194,13 +194,8 @@
         0)))
 
 ;;; main =======================================================================
-(defun %gio-make-menu ()
-  (let* ((req (symbol-function (find-symbol "REQUIRE-NAMESPACE" :gir)))
-         (gio (funcall req "Gio" "2.0")))
-    (funcall (gir:nget gio "Menu" "new"))))
-
 (defun menu-bar (app lisp-window)
-  (let ((menu (%gio-make-menu)))
+  (let ((menu (gio:make-menu)))
     (gui-menu:build-menu
      menu
      (gui-menu:prepare-submenu

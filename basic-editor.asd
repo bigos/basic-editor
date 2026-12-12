@@ -4,7 +4,6 @@
   :license "PUBLIC DOMAIN"
   :homepage "https://github.com/bigos/basic-editor"
   :depends-on (#:clops-gui
-               #:clops-gui/boxes
                #:sycamore
                #:serapeum
                #:cl-glib

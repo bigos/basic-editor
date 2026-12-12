@@ -1,3 +1,7 @@
+;;; Special variables shared across src/ files.
+;;; Defined here (and loaded first) so that files compiled before
+;;; basic-editor.lisp see them as special, not undefined.
+
 (in-package #:basic-editor)
 
 (defparameter *environment* nil

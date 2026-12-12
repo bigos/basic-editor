@@ -23,7 +23,7 @@
   (:documentation
    "A hash where the keys are row numbers starting at 0 and values are instances of text-row."))
 
-(defclass/std basic-editor-window (boxes:boxes-window gui-window:lisp-window)
+(defclass/std basic-editor-window (boxes:boxes-window)
   ())
 
 (defclass/std basic-editor-character (boxes:node-character)
@@ -61,9 +61,3 @@
                    :documentation "Column threshold when wrapping text.")
    (selection-anchor :std nil
                      :documentation "Start offset of active selection, or NIL.")))
-
-(defmethod text ((model basic-editor-model))
-  (slot-value model 'text))
-
-(defmethod (setf text) (value (model basic-editor-model))
-  (setf (slot-value model 'text) value))
