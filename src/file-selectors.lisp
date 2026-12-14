@@ -35,7 +35,9 @@
          (clear-selection model)
          (setf (current-file model) (cons :selected (format nil "file://~A" clean-filepath)))
          (setf (text model) (sy:rope text-content))
-         (setf (modified-p model) nil)
+         (setf (modified-p model) nil
+               (undo-stack model) nil
+               (redo-stack model) nil)
          (reload-text-structure model))))))
 
 (defun cancel-open-file (ddd)
