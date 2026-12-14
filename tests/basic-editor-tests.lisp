@@ -29,7 +29,7 @@
 
 (defun char-kids (model)
   (loop for ch in (be::model-characters model)
-        unless (typep ch 'be::basic-editor-cursor)
+        when (typep ch 'be::basic-editor-character)
           collect ch))
 
 (defun %example-text-path (filename)
@@ -152,16 +152,23 @@
 (in-suite basic-editor-resizing)
 
 (test resize-and-calculate-chars-agree-on-wrap-column
-      "Resizing and calculate-chars use the same wrap-at-column formula, including on narrow windows."
+      "Resizing computes wrap-at-column from the new window width (not the stale
+  previous container width), matching what calculate-chars computes next draw."
       (with-fixture prepare-text ((file-single-line-long-fname))
+        ;; For w=710: container-width = (max 20 (- 710 40)) = 670.
+        ;; (floor 670 10) = 67; :wrap subtracts 3 => 64.
         (process-event experimental-window :resize '(710 250))
         (let ((after-resize (be::wrap-at-column model)))
           (is (integerp after-resize))
           (is (plusp after-resize))
-          (be::calculate-chars model 50 200)
-          (is (= 2 (be::wrap-at-column model)))
-          (process-event experimental-window :resize '(50 200))
-          (is (= 53 (be::wrap-at-column model))))))
+          (is (= 64 after-resize)))
+        ;; Narrow: w=50 => container-width = (max 20 10) = 20;
+        ;; (floor 20 10) = 2; :wrap 2-3 = -1; (max 1 -1) = 1.
+        (process-event experimental-window :resize '(50 200))
+        (is (= 1 (be::wrap-at-column model)))
+        ;; calculate-chars with the same 20px container agrees.
+        (be::calculate-chars model 20 200)
+        (is (= 1 (be::wrap-at-column model)))))
 
 (test first-resizing
   "test resizing"
