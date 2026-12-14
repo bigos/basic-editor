@@ -268,4 +268,4 @@
           (cairo:set-line-width 1.0)
           (drrr)
           (cairo:set-source-rgb 0.0 0.0 0.0)
-          (cairo:stroke))))))[cite: 44]
+          (cairo:stroke))))))
