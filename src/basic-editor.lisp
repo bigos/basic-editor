@@ -49,6 +49,12 @@
     ((stringp text) text)
     (t (sy:rope-string text))))
 
+(defun %text-length (text)
+  (cond
+    ((null text) 0)
+    ((stringp text) (length text))
+    (t (length (%text->string text)))))
+
 (defun print-text-stats (model)
   (let ((rx (sample-text-stats model))
         (txt (%text->string (text model))))
@@ -362,50 +368,56 @@
       (%apply-editor-snapshot model next :modified t)
       t)))
 
-;;; =========================== clipboard ======================================
+;;; =========================== clipboard & edits ==============================
 (defun %clamp-selection-anchor (model text-len)
   (when (and model (selection-anchor model))
     (setf (selection-anchor model)
           (max 0 (min (selection-anchor model) text-len)))))
 
+(defun %splice-text-at-edit (model insert-str &key (delete-start nil) (delete-end nil))
+  "Atomically apply an optional [DELETE-START, DELETE-END) deletion and INSERT-STR
+insertion with a single undo snapshot and a single text-structure reload."
+  (when (and model (cursor model))
+    (let* ((text (%text->string (text model)))
+           (len (length text))
+           (cur-pos (or (text-position (cursor model)) 0))
+           (has-del (and delete-start delete-end))
+           (s (if has-del (max 0 (min delete-start len)) (max 0 (min cur-pos len))))
+           (e (if has-del (max s (min delete-end len)) s))
+           (ins (or insert-str ""))
+           (will-delete (< s e))
+           (will-insert (plusp (length ins))))
+      (when (or will-delete will-insert)
+        (%push-undo-snapshot model)
+        (let* ((prefix (subseq text 0 s))
+               (suffix (subseq text e))
+               (updated (concatenate 'string prefix ins suffix))
+               (new-pos (+ s (length ins))))
+          (setf (text model) (sy:rope updated)
+                (modified-p model) t)
+          (reload-text-structure model)
+          (move-cursor-to-position model new-pos)
+          (clear-selection model)
+          t)))))
+
 (defmethod insert-character-at-cursor ((model basic-editor-model) entered key-name)
   (when (and model (cursor model))
-    (%push-undo-snapshot model)
-    (let ((sel (selection-range model)))
-      (when sel
-        (delete-range model (car sel) (cdr sel))))
-    (let* ((cur-pos (or (text-position (cursor model)) 0))
+    (let* ((sel (selection-range model))
            (entered-key (if (equal key-name "Return")
                             (format nil "~%")
-                            entered))
-           (text (%text->string (text model)))
-           (safe-pos (max 0 (min cur-pos (length text)))))
-      (setf (text model) (sy:rope (concatenate 'string
-                                               (subseq text 0 safe-pos)
-                                               entered-key
-                                               (subseq text safe-pos)))
-            (modified-p model) t)
-      (reload-text-structure model)
-      (move-cursor-to-position model (1+ safe-pos))
-      (clear-selection model))))
+                            entered)))
+      (%splice-text-at-edit model
+                            entered-key
+                            :delete-start (and sel (car sel))
+                            :delete-end (and sel (cdr sel))))))
 
 (defmethod insert-string-at-cursor ((model basic-editor-model) str)
   (when (and model (cursor model) (stringp str) (plusp (length str)))
-    (%push-undo-snapshot model)
     (let ((sel (selection-range model)))
-      (when sel
-        (delete-range model (car sel) (cdr sel))))
-    (let* ((cur-pos (or (text-position (cursor model)) 0))
-           (text (%text->string (text model)))
-           (safe-pos (max 0 (min cur-pos (length text)))))
-      (setf (text model) (sy:rope (concatenate 'string
-                                               (subseq text 0 safe-pos)
-                                               str
-                                               (subseq text safe-pos)))
-            (modified-p model) t)
-      (reload-text-structure model)
-      (move-cursor-to-position model (+ safe-pos (length str)))
-      (clear-selection model))))
+      (%splice-text-at-edit model
+                            str
+                            :delete-start (and sel (car sel))
+                            :delete-end (and sel (cdr sel))))))
 
 (defun paste-from-clipboard (&optional (model *basic-editor-model*))
   (when (and model (cursor model))
@@ -425,15 +437,15 @@
            (s (max 0 (min start len)))
            (e (max s (min end len))))
       (when (< s e)
-        (%push-undo-snapshot model)
         (let ((removed (subseq text s e)))
+          (%push-undo-snapshot model)
           (setf (text model) (sy:rope (concatenate 'string
                                                    (subseq text 0 s)
                                                    (subseq text e)))
                 (modified-p model) t)
           (reload-text-structure model)
           (move-cursor-to-position model s)
-          (%clamp-selection-anchor model (length (%text->string (text model))))
+          (%clamp-selection-anchor model (%text-length (text model)))
           removed)))))
 
 (defun cut-text-to-clipboard (str &optional (model *basic-editor-model*) start end)
@@ -455,7 +467,7 @@
 
 (defun select-all (&optional (model *basic-editor-model*))
   (when (and model (cursor model))
-    (let ((len (length (%text->string (text model)))))
+    (let ((len (%text-length (text model))))
       (if (plusp len)
           (progn
             (setf (selection-anchor model) 0)
@@ -523,4 +535,4 @@
                     (modified-p model) t)
               (reload-text-structure model)
               (move-cursor-to-position model cur-pos)
-              (%clamp-selection-anchor model (length (%text->string (text model))))))))))
+              (%clamp-selection-anchor model (%text-length (text model)))))))))

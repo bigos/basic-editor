@@ -491,6 +491,35 @@
 
 (in-suite basic-editor-text)
 
+(test viewport-scroll-bounds-and-cursor-tracking
+  "%max-scroll-column handles empty buffers safely and %ensure-cursor-row-visible tracks cursor rows."
+  (let* ((experimental-window (main :testing t))
+         (model be::*basic-editor-model*)
+         (vp (be::view-port model)))
+    (is (= 0 (be::%max-scroll-column model)))
+
+    ;; Populate multiple lines and simulate a 3-row visible page (first-line=0, find-page-rows => 3)
+    (be::insert-string-at-cursor model
+                                  (format nil "line0~%line1~%line2~%line3~%line4~%line5"))
+    (setf (be::first-line vp) 0)
+    (setf (be::seen-chars model)
+          (list (make-instance 'be::basic-editor-character :row 0 :col 0)
+                (make-instance 'be::basic-editor-character :row 3 :col 0)))
+    (is (= 3 (be::find-page-rows model)))
+    (is (plusp (be::%max-scroll-column model)))
+
+    ;; Alt-End moves cursor to last row (5); viewport scrolls so row 5 fits within 3-row page
+    (process-event experimental-window :key-pressed (list "End" "End" 65367 '(:ALT)))
+    (is (= 5 (be::row (be::cursor model))))
+    (is (= 2 (be::first-line vp)))
+    (is (<= 5 (+ (be::first-line vp) (be::find-page-rows model))))
+
+    ;; Alt-Home moves cursor back to row 0; viewport scrolls up to row 0
+    (process-event experimental-window :key-pressed (list "Home" "Home" 65360 '(:ALT)))
+    (is (= 0 (be::row (be::cursor model))))
+    (is (= 0 (be::first-line vp)))))
+
+
 (in-suite basic-editor-text)
 
 (test dirty-state-safeguards-guard-new-open-and-quit
