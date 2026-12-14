@@ -101,6 +101,10 @@
          (format t "keyboard selected select-all~%")
          (select-all model))
 
+        ((match-key "s" '(:CTRL))
+         (format t "keyboard selected direct save~%")
+         (save-current-file model))
+
         ((match-key "j" '(:CTRL))
          (insert-character-at-cursor model (format nil "~%") nil)
          (move-cursor-down model :ignored)
