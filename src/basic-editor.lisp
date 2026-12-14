@@ -85,7 +85,8 @@
   (clear-selection model)
   (setf (text model) (sy:rope ""))
   (reload-text-structure model)
-  (setf (current-file model) nil))
+  (setf (current-file model) nil
+        (modified-p model) nil))
 
 ;;; ----------------------------------------------------------------------------
 (defmethod previous-row ((text-structure text-structure) (cursor cursor))
@@ -301,7 +302,8 @@
       (setf (text model) (sy:rope (concatenate 'string
                                                (subseq text 0 safe-pos)
                                                entered-key
-                                               (subseq text safe-pos))))
+                                               (subseq text safe-pos)))
+            (modified-p model) t)
       (reload-text-structure model)
       (move-cursor-to-position model (1+ safe-pos))
       (clear-selection model))))
@@ -317,7 +319,8 @@
       (setf (text model) (sy:rope (concatenate 'string
                                                (subseq text 0 safe-pos)
                                                str
-                                               (subseq text safe-pos))))
+                                               (subseq text safe-pos)))
+            (modified-p model) t)
       (reload-text-structure model)
       (move-cursor-to-position model (+ safe-pos (length str)))
       (clear-selection model))))
@@ -343,7 +346,8 @@
         (let ((removed (subseq text s e)))
           (setf (text model) (sy:rope (concatenate 'string
                                                    (subseq text 0 s)
-                                                   (subseq text e))))
+                                                   (subseq text e)))
+                (modified-p model) t)
           (reload-text-structure model)
           (move-cursor-to-position model s)
           (%clamp-selection-anchor model (length (%text->string (text model))))
@@ -431,7 +435,8 @@
                        (< cur-pos (length text)))
               (setf (text model) (sy:rope (concatenate 'string
                                                        (subseq text 0 cur-pos)
-                                                       (subseq text (1+ cur-pos)))))
+                                                       (subseq text (1+ cur-pos))))
+                    (modified-p model) t)
               (reload-text-structure model)
               (move-cursor-to-position model cur-pos)
               (%clamp-selection-anchor model (length (%text->string (text model))))))))))
