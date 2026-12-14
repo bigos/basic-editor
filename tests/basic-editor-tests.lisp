@@ -519,8 +519,36 @@
     (is (= 0 (be::row (be::cursor model))))
     (is (= 0 (be::first-line vp)))))
 
-
 (in-suite basic-editor-text)
+
+(test selection-replacement-undoes-in-single-step
+  "Replacing a selected range with a character or string pushes one undo snapshot and restores in one undo."
+  (let* ((experimental-window (main :testing t))
+         (model be::*basic-editor-model*))
+    ;; Start with "hello world", select "world" (positions 6..11), replace with "lisp"
+    (be::insert-string-at-cursor model "hello world")
+    (setf (be::selection-anchor model) 6)
+    (be::move-cursor-to-position model 11)
+    (be::insert-string-at-cursor model "lisp")
+    (is (string= "hello lisp" (be::%text->string (be::text model))))
+    (is (= 10 (be::text-position (be::cursor model))))
+
+    ;; Single Ctrl-z restores "hello world" and cursor position 11
+    (process-event experimental-window :key-pressed (list "z" "z" 122 '(:CTRL)))
+    (is (string= "hello world" (be::%text->string (be::text model))))
+    (is (= 11 (be::text-position (be::cursor model))))
+
+    ;; Select "hello" (positions 0..5) and replace with a single character "X"
+    (setf (be::selection-anchor model) 0)
+    (be::move-cursor-to-position model 5)
+    (process-event experimental-window :key-pressed (list "X" "X" 88 nil))
+    (is (string= "X world" (be::%text->string (be::text model))))
+    (is (= 1 (be::text-position (be::cursor model))))
+
+    ;; Single Ctrl-z restores "hello world" and cursor position 5
+    (process-event experimental-window :key-pressed (list "z" "z" 122 '(:CTRL)))
+    (is (string= "hello world" (be::%text->string (be::text model))))
+    (is (= 5 (be::text-position (be::cursor model))))))
 
 (test dirty-state-safeguards-guard-new-open-and-quit
   "Modified buffers prompt before discarding changes on new-file, open-file, and quit."
