@@ -16,6 +16,13 @@
   (assert (stringp (cdr current-file-pair)))
   (%uri-or-path->filepath (cdr current-file-pair)))
 
+(defun %model-filepath (model)
+  (let ((cf (and model (current-file model))))
+    (when cf
+      (if (consp cf)
+          (extract-filepath cf)
+          (%uri-or-path->filepath cf)))))
+
 (defun open-file (current-file-pair)
   (ecase (car current-file-pair)
     (:cancelled
@@ -28,6 +35,7 @@
          (clear-selection model)
          (setf (current-file model) (cons :selected (format nil "file://~A" clean-filepath)))
          (setf (text model) (sy:rope text-content))
+         (setf (modified-p model) nil)
          (reload-text-structure model))))))
 
 (defun cancel-open-file (ddd)
@@ -40,10 +48,7 @@
     (:selected
      (let* ((model *basic-editor-model*)
             (clean-filepath (extract-filepath current-file-pair))
-            (existing-path (when (and model (current-file model))
-                             (if (consp (current-file model))
-                                 (extract-filepath (current-file model))
-                                 (%uri-or-path->filepath (current-file model))))))
+            (existing-path (%model-filepath model)))
        (if (string= clean-filepath (or existing-path ""))
            (warn "going to save ~S" clean-filepath)
            (warn "going to save AS ~S" clean-filepath))
@@ -53,7 +58,14 @@
           (%text->string (text model))
           clean-filepath
           :if-exists :supersede
-          :if-does-not-exist :create))))))
+          :if-does-not-exist :create)
+         (setf (modified-p model) nil))))))
+
+(defun save-current-file (&optional (model *basic-editor-model*))
+  (let ((path (%model-filepath model)))
+    (if (and path (plusp (length path)))
+        (save-file (cons :selected path))
+        (file-save-selector))))
 
 (defun cancel-save-file (ddd)
   (warn "Closed save file ~s" ddd))
