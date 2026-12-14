@@ -86,7 +86,9 @@
   (setf (text model) (sy:rope ""))
   (reload-text-structure model)
   (setf (current-file model) nil
-        (modified-p model) nil))
+        (modified-p model) nil
+        (undo-stack model) nil
+        (redo-stack model) nil))
 
 ;;; ----------------------------------------------------------------------------
 (defmethod previous-row ((text-structure text-structure) (cursor cursor))
@@ -282,6 +284,42 @@
     (process-event ew :motion '(10 10))
     nil))
 
+;;; =========================== undo / redo ====================================
+(defun %make-editor-snapshot (model)
+  (list :text (%text->string (text model))
+        :pos (or (and (cursor model) (text-position (cursor model))) 0)
+        :modified-p (modified-p model)))
+
+(defun %push-undo-snapshot (model)
+  (when (and model (cursor model))
+    (push (%make-editor-snapshot model) (undo-stack model))
+    (setf (redo-stack model) nil)))
+
+(defun %apply-editor-snapshot (model snapshot &key modified)
+  (when (and model (cursor model) snapshot)
+    (let* ((str (or (getf snapshot :text) ""))
+           (pos (or (getf snapshot :pos) 0))
+           (safe-pos (max 0 (min pos (length str)))))
+      (setf (text model) (sy:rope str))
+      (reload-text-structure model)
+      (move-cursor-to-position model safe-pos)
+      (clear-selection model)
+      (setf (modified-p model) modified))))
+
+(defun undo-edit (&optional (model *basic-editor-model*))
+  (when (and model (cursor model) (undo-stack model))
+    (let ((prev (pop (undo-stack model))))
+      (push (%make-editor-snapshot model) (redo-stack model))
+      (%apply-editor-snapshot model prev :modified (getf prev :modified-p))
+      t)))
+
+(defun redo-edit (&optional (model *basic-editor-model*))
+  (when (and model (cursor model) (redo-stack model))
+    (let ((next (pop (redo-stack model))))
+      (push (%make-editor-snapshot model) (undo-stack model))
+      (%apply-editor-snapshot model next :modified t)
+      t)))
+
 ;;; =========================== clipboard ======================================
 (defun %clamp-selection-anchor (model text-len)
   (when (and model (selection-anchor model))
@@ -290,6 +328,7 @@
 
 (defmethod insert-character-at-cursor ((model basic-editor-model) entered key-name)
   (when (and model (cursor model))
+    (%push-undo-snapshot model)
     (let ((sel (selection-range model)))
       (when sel
         (delete-range model (car sel) (cdr sel))))
@@ -310,6 +349,7 @@
 
 (defmethod insert-string-at-cursor ((model basic-editor-model) str)
   (when (and model (cursor model) (stringp str) (plusp (length str)))
+    (%push-undo-snapshot model)
     (let ((sel (selection-range model)))
       (when sel
         (delete-range model (car sel) (cdr sel))))
@@ -343,6 +383,7 @@
            (s (max 0 (min start len)))
            (e (max s (min end len))))
       (when (< s e)
+        (%push-undo-snapshot model)
         (let ((removed (subseq text s e)))
           (setf (text model) (sy:rope (concatenate 'string
                                                    (subseq text 0 s)
@@ -433,6 +474,7 @@
                        cur-pos
                        (>= cur-pos 0)
                        (< cur-pos (length text)))
+              (%push-undo-snapshot model)
               (setf (text model) (sy:rope (concatenate 'string
                                                        (subseq text 0 cur-pos)
                                                        (subseq text (1+ cur-pos))))
