@@ -29,16 +29,22 @@
      nil)
     (:selected
      (let* ((model *basic-editor-model*)
-            (clean-filepath (extract-filepath current-file-pair))
-            (text-content (alexandria:read-file-into-string clean-filepath)))
-       (when model
-         (clear-selection model)
-         (setf (current-file model) (cons :selected (format nil "file://~A" clean-filepath)))
-         (setf (text model) (sy:rope text-content))
-         (setf (modified-p model) nil
-               (undo-stack model) nil
-               (redo-stack model) nil)
-         (reload-text-structure model))))))
+            (clean-filepath (extract-filepath current-file-pair)))
+       (when (or (null model)
+                 (not (modified-p model))
+                 (%confirm-discard-modified
+                  model
+                  (format nil "Discard unsaved changes and open ~A?" clean-filepath)))
+         (let ((text-content (alexandria:read-file-into-string clean-filepath)))
+           (when model
+             (clear-selection model)
+             (setf (current-file model) (cons :selected (format nil "file://~A" clean-filepath)))
+             (setf (text model) (sy:rope text-content))
+             (setf (modified-p model) nil
+                   (undo-stack model) nil
+                   (redo-stack model) nil)
+             (reload-text-structure model))
+           t))))))
 
 (defun cancel-open-file (ddd)
   (warn "Closed open file ~s" ddd))
