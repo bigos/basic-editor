@@ -210,8 +210,8 @@
        (destructuring-bind ((entered key-name key-code mods)) args
          (handle-key-pressed entered key-name key-code mods lisp-window)
          (%note-editor-full-damage lisp-window model)
-         (gui-window:steal-focus lisp-window)
-         ))
+         (unless (eq *environment* :testing)
+           (gui-window:steal-focus lisp-window))))
       (:menu-simple
        (destructuring-bind ((action)) args
          (%handle-menu-simple lisp-window action)))
