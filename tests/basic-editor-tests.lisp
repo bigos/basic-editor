@@ -493,6 +493,66 @@
 
 (in-suite basic-editor-text)
 
+(test dirty-state-safeguards-guard-new-open-and-quit
+  "Modified buffers prompt before discarding changes on new-file, open-file, and quit."
+  (let* ((experimental-window (main :testing t))
+         (model be::*basic-editor-model*)
+         (tmp-path (format nil "/tmp/basic-editor-guard-test-~A.txt"
+                           (get-universal-time)))
+         (be::*confirm-discard-modified-fn*
+           (lambda (prompt)
+             (declare (ignore prompt))
+             nil)))
+    (unwind-protect
+         (progn
+           (alexandria:write-string-into-file "disk-content"
+                                              tmp-path
+                                              :if-exists :supersede
+                                              :if-does-not-exist :create)
+
+           ;; Clean buffer allows new-file and quit without prompting
+           (is-true (be::new-file model))
+           (is-true (be::request-quit model))
+
+           ;; Dirty buffer blocks new-file, open-file, and quit when confirmation returns NIL
+           (process-event experimental-window :key-pressed (list "m" "m" 109 nil))
+           (is-true (be::modified-p model))
+
+           (is-false (be::new-file model))
+           (is (string= "m" (be::%text->string (be::text model))))
+           (is-true (be::modified-p model))
+
+           (is-false (be::open-file (cons :selected tmp-path)))
+           (is (string= "m" (be::%text->string (be::text model))))
+           (is-true (be::modified-p model))
+
+           (is-false (be::request-quit model))
+           (is-false (process-event experimental-window
+                                    :key-pressed
+                                    (list "q" "q" 113 '(:CTRL))))
+           (is-true (be::modified-p model))
+
+           ;; Confirmation returning T allows open-file, new-file, and quit
+           (let ((be::*confirm-discard-modified-fn*
+                   (lambda (prompt)
+                     (declare (ignore prompt))
+                     t)))
+             (is-true (be::open-file (cons :selected tmp-path)))
+             (is (string= "disk-content" (be::%text->string (be::text model))))
+             (is-false (be::modified-p model))
+
+             (process-event experimental-window :key-pressed (list "n" "n" 110 nil))
+             (is-true (be::modified-p model))
+             (is-true (be::new-file model))
+             (is (string= "" (be::%text->string (be::text model))))
+             (is-false (be::modified-p model))
+
+             (process-event experimental-window :key-pressed (list "k" "k" 107 nil))
+             (is-true (be::modified-p model))
+             (is-true (be::request-quit model))))
+      (when (probe-file tmp-path)
+        (delete-file tmp-path)))))
+
 (test undo-and-redo-restore-text-cursor-and-stacks
   "Ctrl-z undoes edits and deletions, Ctrl-Shift-z / Ctrl-y redoes them, and new edits clear redo-stack."
   (let* ((experimental-window (main :testing t))
