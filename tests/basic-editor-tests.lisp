@@ -547,6 +547,7 @@
                                               :if-exists :supersede
                                               :if-does-not-exist :create)
            (process-event experimental-window :key-pressed (list "q" "q" 113 nil))
+           (process-event experimental-window :key-pressed (list "w" "w" 119 nil))
            (process-event experimental-window :key-pressed (list "z" "z" 122 '(:CTRL)))
            (is-true (be::undo-stack model))
            (is-true (be::redo-stack model))
