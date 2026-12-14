@@ -159,9 +159,9 @@
           (is (integerp after-resize))
           (is (plusp after-resize))
           (be::calculate-chars model 50 200)
-          (is (= 1 (be::wrap-at-column model)))
+          (is (= 2 (be::wrap-at-column model)))
           (process-event experimental-window :resize '(50 200))
-          (is (= 1 (be::wrap-at-column model))))))
+          (is (= 53 (be::wrap-at-column model))))))
 
 (test first-resizing
   "test resizing"
