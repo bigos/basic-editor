@@ -201,49 +201,40 @@
 (defmethod wrap-toggle ((model basic-editor-model))
   (setf (text-wrap model) (ecase (text-wrap model)
                             (:trim :wrap)
-                            (:wrap :trim)
-                            (:word-wrap :trim))))
+                            (:wrap :trim))))
 
 (defun sample-text-stats (model)
+  "Build the row hash. Walk the text line-by-line; within each logical line,
+wrap at WRAP-AT-COLUMN into visual rows. HOME is the offset of a row's first
+char; END is one past its last char (the newline that terminates a logical line
+is included in its last visual row's END). Empty text yields one empty row."
   (let* ((text (%text->string (text model)))
-         (wrap-col (or (wrap-at-column model) 80))
-         (lines-hash-table (make-hash-table :test #'eql)))
-    (labels ((set-new-line (row home i)
-               (setf (gethash row lines-hash-table)
-                     (make-instance 'text-row
-                                    :row row
-                                    :home home
-                                    :end i))))
-      (if (zerop (length text))
-          (set-new-line 0 0 0)
-          (loop with last-c = nil
-                with last-i = 0
-                with last-home = 0
-                with last-row = -1
-                for c across text
-                for i from 0
-                for home = 0 then (if (or (eql prevc #\Newline)
-                                          (and cur-col (>= cur-col wrap-col)))
-                                      i
-                                      home)
-                for cur-col = (- i home)
-                for prevc = nil then c
-                for row = (if (and (zerop i) (eql c #\Newline)) 0 -1)
-                  then (if (or (eql c #\Newline)
-                               (>= cur-col wrap-col))
-                           (1+ row)
-                           row)
-                do (when (or (eql c #\Newline)
-                             (>= cur-col wrap-col))
-                     (set-new-line row home (1+ i)))
-                   (setf last-c c
-                         last-i (1+ i)
-                         last-home home
-                         last-row row)
-                finally
-                   (unless (eql last-c #\Newline)
-                     (set-new-line (1+ last-row) last-home last-i)))))
-    lines-hash-table))
+         (wrap-col (max 1 (or (wrap-at-column model) 80)))
+         (lines-hash (make-hash-table :test #'eql))
+         (len (length text))
+         (pos 0)
+         (row 0))
+    (labels ((emit (home end)
+               (setf (gethash row lines-hash)
+                     (make-instance 'text-row :row row :home home :end end))
+               (incf row)))
+      (if (zerop len)
+          (emit 0 0)
+          (loop while (< pos len)
+                for nl = (position #\Newline text :start pos)
+                for line-end = (or nl len)
+                for row-end  = (if nl (1+ nl) len)
+                for line-len = (- line-end pos)
+                do (if (<= line-len wrap-col)
+                       (emit pos row-end)
+                       (loop for start from pos below line-end by wrap-col
+                             for last = (>= (+ start wrap-col) line-end)
+                             do (emit start
+                                      (if last
+                                          row-end
+                                          (+ start wrap-col)))))
+                   (setf pos row-end)))
+      lines-hash)))
 
 (defmethod reload-text-structure ((model basic-editor-model))
   (setf (text-structure model) (make-instance 'text-structure

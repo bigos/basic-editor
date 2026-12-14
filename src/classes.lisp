@@ -53,7 +53,7 @@
    (view-port :std (make-instance 'view-port))
    (all-lines-count :std 0)
    (text-wrap :std :wrap
-              :documentation "Text display mode: :trim, :wrap, or :word-wrap.")
+              :documentation "Text display mode: :trim or :wrap.")
    (world)
    (seen-chars)
    (current-file :documentation "A cons used in open-file and other file dialogs.")
