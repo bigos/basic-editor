@@ -53,7 +53,12 @@
   (cond
     ((null text) 0)
     ((stringp text) (length text))
-    (t (length (%text->string text)))))
+    (t
+     (let* ((pkg (find-package :sy))
+            (sym (and pkg (find-symbol "ROPE-LENGTH" pkg))))
+       (if (and sym (fboundp sym))
+           (funcall (symbol-function sym) text)
+           (length (%text->string text)))))))
 
 (defun print-text-stats (model)
   (let ((rx (sample-text-stats model))
@@ -107,7 +112,7 @@
 
 (defmethod initialize-instance :after ((model basic-editor-model) &key)
   (new-file model :force t)
-  (assert (equal "" (text model))))
+  (assert (equal "" (%text->string (text model)))))
 
 (defun new-file (model &key (force nil))
   (when (or force
@@ -391,9 +396,8 @@ insertion with a single undo snapshot and a single text-structure reload."
         (%push-undo-snapshot model)
         (let* ((prefix (subseq text 0 s))
                (suffix (subseq text e))
-               (updated (concatenate 'string prefix ins suffix))
                (new-pos (+ s (length ins))))
-          (setf (text model) (sy:rope updated)
+          (setf (text model) (sy:rope (concatenate 'string prefix ins suffix))
                 (modified-p model) t)
           (reload-text-structure model)
           (move-cursor-to-position model new-pos)
@@ -534,5 +538,4 @@ insertion with a single undo snapshot and a single text-structure reload."
                                                        (subseq text (1+ cur-pos))))
                     (modified-p model) t)
               (reload-text-structure model)
-              (move-cursor-to-position model cur-pos)
-              (%clamp-selection-anchor model (%text-length (text model)))))))))
+              (move-cursor-to-position model cur-pos)))))))
