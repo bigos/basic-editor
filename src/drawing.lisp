@@ -39,14 +39,7 @@
          (theight (getf text-data :height))
          (bwidth twidth)
          (bheight theight)
-         (wrap-column (if (and width-text-container
-                               (> bwidth 0))
-                          (- (floor (/ width-text-container 10))
-                             (case (text-wrap model)
-                               (:trim 2)
-                               (:wrap 3)
-                               (t 3)))
-                          80))
+         (wrap-column (%compute-wrap-column model width-text-container bwidth))
          (model-text-wrap (model-text-wrap model))
          (cur (cursor model))
          (cur-pos (and cur (text-position cur)))
@@ -275,4 +268,4 @@
           (cairo:set-line-width 1.0)
           (drrr)
           (cairo:set-source-rgb 0.0 0.0 0.0)
-          (cairo:stroke))))))
+          (cairo:stroke))))))[cite: 44]
