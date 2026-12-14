@@ -143,6 +143,41 @@
       (%call-app-quit))
     t))
 
+(defun %status-filename (model)
+  (let* ((cf (and model (slot-boundp model 'current-file) (current-file model)))
+         (raw (cond
+                ((null cf) nil)
+                ((consp cf) (cdr cf))
+                (t cf)))
+         (clean (and (stringp raw)
+                     (let ((prefix "file://"))
+                       (if (alexandria:starts-with-subseq prefix raw)
+                           (subseq raw (length prefix))
+                           raw)))))
+    (if (and clean (plusp (length clean)))
+        (let ((name (file-namestring (pathname clean))))
+          (if (and name (plusp (length name))) name clean))
+        "[No Name]")))
+
+(defun format-status-line (&optional (model *basic-editor-model*))
+  (if (null model)
+      "[No Name]  L1:C1"
+      (let* ((dirty-mark (if (modified-p model) "*" " "))
+             (fname (%status-filename model))
+             (cur (and (slot-boundp model 'cursor) (cursor model)))
+             (line (1+ (or (and cur (row cur)) 0)))
+             (col (1+ (or (and cur (col cur)) 0)))
+             (wrap (and (slot-boundp model 'text-wrap) (text-wrap model))))
+        (if wrap
+            (format nil "~A~A  L~D:C~D  [~A]" dirty-mark fname line col wrap)
+            (format nil "~A~A  L~D:C~D" dirty-mark fname line col)))))
+
+(defun format-window-title (&optional (model *basic-editor-model*))
+  (let* ((dirty (and model (modified-p model)))
+         (fname (%status-filename model))
+         (prefix (if dirty "* " "")))
+    (format nil "~A~A — Basic-Editor" prefix fname)))
+
 ;;; ----------------------------------------------------------------------------
 (defmethod previous-row ((text-structure text-structure) (cursor cursor))
   (gethash (1- (row cursor)) (data text-structure)))

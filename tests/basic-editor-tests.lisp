@@ -491,6 +491,30 @@
 
 (in-suite basic-editor-text)
 
+(test status-line-and-window-title-formatting
+  "format-status-line and format-window-title reflect dirty state, file name, and cursor position."
+  (main :testing t)
+  (let ((model be::*basic-editor-model*))
+    ;; Initial clean buffer with no file
+    (is (string= " [No Name]  L1:C1  [WRAP]" (be::format-status-line model)))
+    (is (string= "[No Name] — Basic-Editor" (be::format-window-title model)))
+
+    ;; After typing a character, status line and window title show dirty indicator
+    (be::insert-character-at-cursor model "a" "a")
+    (is (search "*" (be::format-status-line model)))
+    (is (alexandria:starts-with-subseq "* " (be::format-window-title model)))
+    (is (search "L1:C2" (be::format-status-line model)))
+
+    ;; Named file (both file:// URI and plain path) displays basename cleanly
+    (setf (be::current-file model) (cons :selected "file:///tmp/example-notes.txt"))
+    (is (search "example-notes.txt" (be::format-status-line model)))
+    (is (search "* example-notes.txt — Basic-Editor" (be::format-window-title model)))
+
+    ;; Saving or clearing modified-p removes the dirty marker
+    (setf (be::modified-p model) nil)
+    (is (alexandria:starts-with-subseq " example-notes.txt" (be::format-status-line model)))
+    (is (string= "example-notes.txt — Basic-Editor" (be::format-window-title model)))))
+
 (test viewport-scroll-bounds-and-cursor-tracking
   "%max-scroll-column handles empty buffers safely and %ensure-cursor-row-visible tracks cursor rows."
   (let* ((experimental-window (main :testing t))
