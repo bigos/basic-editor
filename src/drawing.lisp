@@ -215,10 +215,11 @@
                                     :color "white"
                                     :wrap 'truncate
                                     :text (format nil
-                                                  "Line ~D, column ~D - ~D lines"
+                                                  "Line ~D, column ~D - ~D lines~A"
                                                   line
                                                   col
-                                                  total-lines)))))))
+                                                  total-lines
+                                                  (if (modified-p model) " *" ""))))))))
 
 (defmethod draw-window ((window basic-editor-window))
   (let ((damage-rects (gui-drawing:active-damage-rects-for-window window)))
