@@ -83,13 +83,20 @@
     t)
   "Function of one argument (PROMPT) returning non-nil to discard unsaved changes.")
 
+(defun %call-gtk-confirm-dialog (prompt)
+  (let* ((pkg (find-package :gui-window-gtk))
+         (sym (and pkg (find-symbol "CONFIRM-DIALOG" pkg))))
+    (when (and sym (fboundp sym))
+      (funcall (symbol-function sym)
+               :title "Unsaved Changes"
+               :message prompt))))
+
 (defun %confirm-discard-modified (model prompt)
   (if (or (null model) (not (modified-p model)))
       t
       (if (eq *environment* :testing)
           (funcall *confirm-discard-modified-fn* prompt)
-          (if (fboundp 'gui-window-gtk:confirm-dialog)
-              (gui-window-gtk:confirm-dialog :title "Unsaved Changes" :message prompt)
+          (or (%call-gtk-confirm-dialog prompt)
               (funcall *confirm-discard-modified-fn* prompt)))))
 
 (defmethod initialize-instance :after ((model basic-editor-model) &key)
@@ -110,14 +117,19 @@
           (redo-stack model) nil)
     t))
 
+(defun %call-app-quit ()
+  (let* ((pkg (find-package :gui-app))
+         (sym (and pkg (find-symbol "QUIT-APP" pkg))))
+    (when (and sym (fboundp sym))
+      (funcall (symbol-function sym)))))
+
 (defun request-quit (&optional (model *basic-editor-model*) &key (force nil))
   (when (or force
             (%confirm-discard-modified
              model
              "Discard unsaved changes and quit?"))
-    (when (and (not (eq *environment* :testing))
-               (fboundp 'gui-app:quit-app))
-      (gui-app:quit-app))
+    (unless (eq *environment* :testing)
+      (%call-app-quit))
     t))
 
 ;;; ----------------------------------------------------------------------------
