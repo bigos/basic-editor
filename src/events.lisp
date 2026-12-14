@@ -111,6 +111,18 @@
        (format t "unhandled menu action ~S~%" action)))
     (gui-window:steal-focus lisp-window)))
 
+(defun %compute-wrap-column (model container-width char-width)
+  (if (and container-width
+           char-width
+           (> char-width 0))
+      (max 1
+           (- (floor (/ container-width 10))
+              (case (text-wrap model)
+                (:trim 2)
+                (:wrap 3)
+                (t 3))))
+      80))
+
 (defmethod process-event ((lisp-window basic-editor-window) event &rest args)
   (let ((model *basic-editor-model*))
     (case event
@@ -191,7 +203,7 @@
                   (container (the-container model)))
              (when (and (> bwidth 0) container (width container))
                (setf (wrap-at-column model)
-                     (floor (/ (width container) bwidth)))
+                     (%compute-wrap-column model (width container) bwidth))
                (reload-text-structure model))))
          (%note-editor-full-damage lisp-window model)))
       (:key-pressed
