@@ -4,14 +4,60 @@
 
 * Overview
 
-=basic-editor= is a text editor prototype built on =clops-gui=, =sycamore= ropes, =serapeum=, =cl-glib=, =cl-cairo2=, and =defclass-std=.
+=basic-editor= is a text editor prototype built on =clops-gui=, =sycamore= ropes,
+=serapeum=, =cl-glib=, =cl-cairo2=, and =defclass-std=.
+
+It is a small editor, not a framework: a single buffer, a caret, selection,
+undo/redo, clipboard, and a status line. Text is edited as a =sycamore= rope and
+drawn with Cairo through =clops-gui=.
+
+* What it does
+
+- Open, Save, Save As (via GTK file dialogs), New, Quit, About.
+- Insert characters and Return; Delete and Backspace, selection-aware.
+- Caret movement: arrows, Home/End, Ctrl-p/n/b/f, Page Up/Down,
+  Alt-Home/Alt-End.
+- Selection: Shift-arrows, Ctrl-A, click and drag.
+- Cut / Copy / Paste against the system clipboard.
+- Undo / Redo with a single snapshot per edit or selection replacement.
+- Dirty tracking: a =*= marker in the status line and window title, and a
+  discard-confirmation prompt on New, Open, and Quit.
+- Wrapping: =:wrap= (soft wrap at the window width) and =:trim= (no wrap).
+  Toggle with Alt-w.
+
+* Key bindings
+
+| Key                | Action                                   |
+|--------------------+------------------------------------------|
+| Arrow keys         | Move the caret                           |
+| Home / End         | Start / end of the current row           |
+| Ctrl-p / Ctrl-n    | Previous / next row                      |
+| Ctrl-b / Ctrl-f    | Previous / next column (scrolls)         |
+| Page Up / Page Down| Page scroll                              |
+| Alt-Home / Alt-End | First row start / last row end           |
+| Shift + motion     | Extend selection                         |
+| Ctrl-A             | Select all                               |
+| Ctrl-C / Ctrl-X / Ctrl-V | Copy / Cut / Paste                 |
+| Ctrl-Z             | Undo                                     |
+| Ctrl-Shift-Z, Ctrl-Y | Redo                                   |
+| Ctrl-S             | Save (current file, or Save As dialog)   |
+| Alt-N / Alt-F / Alt-S / Alt-A | New / Open / Save As / About  |
+| Alt-W              | Toggle wrap / trim                       |
+| Ctrl-Q or Alt-Q    | Quit (prompts if the buffer is dirty)    |
+| Delete / Backspace | Delete forward / backward                |
+| Return             | Insert a newline                         |
 
 * Project Layout
 
 - Local path: =~/Programming/Lisp/basic-editor/=
-- =basic-editor.asd= — ASDF system definitions for =basic-editor= and =basic-editor/tests=
-- =src/= — editor model, cursor validation, drawing/viewport layout, event and key handling, and file selectors
-- =tests/= — FiveAM test suite (=basic-editor-test=) and =example_texts/= fixtures
+- =basic-editor.asd= — ASDF system definitions for =basic-editor= and
+  =basic-editor/tests=
+- =src/= — editor model (=classes.lisp=, =specials.lisp=), caret movement and
+  validation (=cursor.lisp=), wrapping and layout (=drawing.lisp=), event
+  dispatch (=events.lisp=), key handling (=key-handling.lisp=), file I/O
+  (=file-selectors.lisp=), and the editor proper (=basic-editor.lisp=).
+- =tests/= — FiveAM test suite (=basic-editor-test=) and =example_texts/=
+  fixtures.
 
 * Running Tests
 
@@ -28,9 +74,36 @@ Or from Lisp via ASDF:
 (asdf:test-system :basic-editor)
 #+end_src
 
+The suite is headless: it drives =process-event= against a simulated window
+and does not need a GTK display.
+
 * Architecture Notes
 
-- Model text is stored as a =sycamore= rope and converted via =%text->string= when reading or rendering.
-- Scrolling clamps =first-line= and =first-column= to valid bounds before refreshing the viewport.
-- Cursor position checks validate =row= and =col= as integers within the target row's bounds.
-- Key-press file logging is disabled by default and controlled via =*log-key-presses*=.
+- Model text is stored as a =sycamore= rope and converted via =%text->string=
+  when reading or rendering.
+- The =text-structure= is a hash of visual rows, rebuilt from the rope by
+  =sample-text-stats= whenever the text or the wrap column changes. Caret
+  movement does *not* rebuild it; only edits and loads do.
+- Scrolling clamps =first-line= and =first-column= to valid bounds before
+  refreshing the viewport.
+- Cursor position checks validate =row= and =col= as integers within the target
+  row's bounds.
+- Key-press file logging is disabled by default and controlled via
+  =*log-key-presses*=.
+- =*environment*= is =:testing= inside the test suite and =:development= in the
+  GUI; a few paths (dialogs, focus stealing, app quit) are skipped in
+  =:testing= so the suite stays headless.
+
+* Known limitations
+
+- The viewport's vertical placement is hard-coded in =drawing.lisp=; resizing
+  the window repositions the status band but not the text area to fill the
+  window.
+- There is no horizontal scroll-follow: moving the caret right on a long line
+  does not scroll =first-column= automatically (Ctrl-f scrolls manually).
+- Tab characters are drawn as ordinary one-character glyphs, not expanded to
+  tab stops.
+- Wrap mode =:trim= still uses the wrapped row structure for caret movement;
+  only the drawing and the status line distinguish =:trim= from =:wrap=.
+- The editor is a single-buffer prototype; there is no multi-buffer or
+  multi-window support.
