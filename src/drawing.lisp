@@ -75,7 +75,7 @@
                                0
                                (1+ col))
           for pos = 0 then (1+ pos)
-          for maxcol = 0 then (max maxcol col)
+          for maxcol = col then (max maxcol col)
           for relx = (+ margin-horizontal
                         (ceiling (* (- col first-col) (1+ bwidth))))
           for rely = (+ margin-vertical
