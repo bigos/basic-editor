@@ -491,6 +491,64 @@
 
 (in-suite basic-editor-text)
 
+(test modified-p-tracks-edits-and-resets-on-save-open-new
+  "modified-p starts NIL, becomes T on buffer edits, and clears on save, open, and new-file."
+  (let* ((experimental-window (main :testing t))
+         (model be::*basic-editor-model*)
+         (tmp-path (format nil "/tmp/basic-editor-save-test-~A.txt"
+                           (get-universal-time))))
+    (unwind-protect
+         (progn
+           (is-false (be::modified-p model))
+
+           ;; Typing sets modified-p
+           (process-event experimental-window :key-pressed (list "a" "a" 97 nil))
+           (is-true (be::modified-p model))
+
+           ;; Saving to a file clears modified-p and records current-file
+           (be::save-file (cons :selected tmp-path))
+           (is-false (be::modified-p model))
+           (is (equal (cons :selected (format nil "file://~A" tmp-path))
+                      (be::current-file model)))
+
+           ;; Direct save via Ctrl-s writes updated buffer without prompting and clears modified-p
+           (process-event experimental-window :key-pressed (list "b" "b" 98 nil))
+           (is-true (be::modified-p model))
+           (process-event experimental-window :key-pressed (list "s" "s" 115 '(:CTRL)))
+           (is-false (be::modified-p model))
+           (is (string= "ab" (alexandria:read-file-into-string tmp-path)))
+
+           ;; Deletion sets modified-p, and open-file resets it
+           (process-event experimental-window :key-pressed (list "" "BackSpace" 65288 nil))
+           (is-true (be::modified-p model))
+           (be::open-file (cons :selected tmp-path))
+           (is-false (be::modified-p model))
+           (is (string= "ab" (be::%text->string (be::text model))))
+
+           ;; new-file clears modified-p and current-file
+           (be::insert-string-at-cursor model "xyz")
+           (is-true (be::modified-p model))
+           (be::new-file model)
+           (is-false (be::modified-p model))
+           (is (null (be::current-file model))))
+      (when (probe-file tmp-path)
+        (delete-file tmp-path)))))
+
+(test status-line-reflects-modified-p
+  "Status line appends * only when modified-p is non-nil."
+  (let* ((experimental-window (main :testing t))
+         (model be::*basic-editor-model*))
+    (setf (be::world model) (boxes:make-node-down 0 0 600 400 "#cccccc88"))
+    (be::adding-children model)
+    (let ((clean-status (be::text (second (boxes:children (be::world model))))))
+      (is (not (alexandria:ends-with-subseq " *" clean-status))))
+
+    (process-event experimental-window :key-pressed (list "x" "x" 120 nil))
+    (setf (boxes:children (be::world model)) nil)
+    (be::adding-children model)
+    (let ((dirty-status (be::text (second (boxes:children (be::world model))))))
+      (is (alexandria:ends-with-subseq " *" dirty-status)))))
+
 (test single-line-empty
   "one character file with empty content"
   (with-fixture prepare-text ((file-single-line-empty-fname))
