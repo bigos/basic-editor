@@ -16,12 +16,6 @@
   (assert (stringp (cdr current-file-pair)))
   (%uri-or-path->filepath (cdr current-file-pair)))
 
-(defun %model-text-string (model)
-  (let ((txt (text model)))
-    (if (stringp txt)
-        txt
-        (sy:rope-string txt))))
-
 (defun open-file (current-file-pair)
   (ecase (car current-file-pair)
     (:cancelled
@@ -30,10 +24,11 @@
      (let* ((model *basic-editor-model*)
             (clean-filepath (extract-filepath current-file-pair))
             (text-content (alexandria:read-file-into-string clean-filepath)))
-       (clear-selection model)
-       (setf (current-file model) (cons :selected (format nil "file://~A" clean-filepath)))
-       (setf (text model) (sy:rope text-content))
-       (reload-text-structure model)))))
+       (when model
+         (clear-selection model)
+         (setf (current-file model) (cons :selected (format nil "file://~A" clean-filepath)))
+         (setf (text model) (sy:rope text-content))
+         (reload-text-structure model))))))
 
 (defun cancel-open-file (ddd)
   (warn "Closed open file ~s" ddd))
@@ -45,25 +40,27 @@
     (:selected
      (let* ((model *basic-editor-model*)
             (clean-filepath (extract-filepath current-file-pair))
-            (existing-path (when (current-file model)
+            (existing-path (when (and model (current-file model))
                              (if (consp (current-file model))
                                  (extract-filepath (current-file model))
                                  (%uri-or-path->filepath (current-file model))))))
        (if (string= clean-filepath (or existing-path ""))
            (warn "going to save ~S" clean-filepath)
            (warn "going to save AS ~S" clean-filepath))
-       (setf (current-file model) (cons :selected (format nil "file://~A" clean-filepath)))
-       (alexandria:write-string-into-file
-        (%model-text-string model)
-        clean-filepath
-        :if-exists :supersede
-        :if-does-not-exist :create)))))
+       (when model
+         (setf (current-file model) (cons :selected (format nil "file://~A" clean-filepath)))
+         (alexandria:write-string-into-file
+          (%text->string (text model))
+          clean-filepath
+          :if-exists :supersede
+          :if-does-not-exist :create))))))
 
 (defun cancel-save-file (ddd)
   (warn "Closed save file ~s" ddd))
 
 (defun file-save-selector ()
-  (let ((current-file-pair (current-file *basic-editor-model*)))
+  (let ((current-file-pair (and *basic-editor-model*
+                                (current-file *basic-editor-model*))))
     (if (and current-file-pair (consp current-file-pair))
         (let* ((current-file (extract-filepath current-file-pair))
                (abs-path (uiop/pathname:absolute-pathname-p current-file))

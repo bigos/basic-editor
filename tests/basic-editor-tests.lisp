@@ -151,6 +151,18 @@
 
 (in-suite basic-editor-resizing)
 
+(test resize-and-calculate-chars-agree-on-wrap-column
+      "Resizing and calculate-chars use the same wrap-at-column formula, including on narrow windows."
+      (with-fixture prepare-text ((file-single-line-long-fname))
+        (process-event experimental-window :resize '(710 250))
+        (let ((after-resize (be::wrap-at-column model)))
+          (is (integerp after-resize))
+          (is (plusp after-resize))
+          (be::calculate-chars model 50 200)
+          (is (= 1 (be::wrap-at-column model)))
+          (process-event experimental-window :resize '(50 200))
+          (is (= 1 (be::wrap-at-column model))))))
+
 (test first-resizing
   "test resizing"
   (let ((experimental-window (main :testing t)))
