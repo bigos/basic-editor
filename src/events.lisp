@@ -109,7 +109,8 @@
        (gui-window-gtk:present-about-dialog (about-dialog)))
       (t
        (format t "unhandled menu action ~S~%" action)))
-    (gui-window:steal-focus lisp-window)))
+    (unless (eq *environment* :testing)
+      (gui-window:steal-focus lisp-window))))
 
 (defun %compute-wrap-column (model container-width char-width)
   (if (and container-width
@@ -200,10 +201,11 @@
                   (text-data (text-size text-for-size font-size))
                   (bwidth (floor (/ (getf text-data :width)
                                     (length text-for-size))))
-                  (container (the-container model)))
-             (when (and (> bwidth 0) container (width container))
+                  ;; The viewport's text container will be (max 20 (- w 40)) wide.
+                  (container-width (max 20 (- w 40))))
+             (when (plusp bwidth)
                (setf (wrap-at-column model)
-                     (%compute-wrap-column model (width container) bwidth))
+                     (%compute-wrap-column model container-width bwidth))
                (reload-text-structure model))))
          (%note-editor-full-damage lisp-window model)))
       (:key-pressed
