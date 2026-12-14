@@ -41,7 +41,6 @@
                                 (last-row text-structure)))))))
 
 (defmethod move-cursor-to-position ((model basic-editor-model) position)
-  (reload-text-structure model)
   (let* ((cursor (cursor model))
          (ts (text-structure model))
          (position (max 0 position))
