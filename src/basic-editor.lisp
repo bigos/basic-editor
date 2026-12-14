@@ -129,18 +129,19 @@
     t))
 
 (defun %call-app-quit ()
-  (let* ((pkg (find-package :gui-app))
-         (sym (and pkg (find-symbol "QUIT-APP" pkg))))
-    (when (and sym (fboundp sym))
-      (funcall (symbol-function sym)))))
+  "Close every GTK window and quit the application. No-op outside GTK or in testing."
+  (unless (eq *environment* :testing)
+    (let* ((pkg (find-package :gui-window-gtk))
+           (sym (and pkg (find-symbol "CLOSE-ALL-WINDOWS-AND-QUIT" pkg))))
+      (when (and sym (fboundp sym))
+        (funcall (symbol-function sym))))))
 
 (defun request-quit (&optional (model *basic-editor-model*) &key (force nil))
   (when (or force
             (%confirm-discard-modified
              model
              "Discard unsaved changes and quit?"))
-    (unless (eq *environment* :testing)
-      (%call-app-quit))
+    (%call-app-quit)
     t))
 
 (defun %status-filename (model)
@@ -354,7 +355,7 @@
   (if testing
       (let ((experimental-window (make-instance 'basic-editor-window)))
         (setf *environment* :testing)
-        (setf (gui-window::gir-window experimental-window) :testing)
+        (setf (gui-window:gir-window experimental-window) :testing)
         (setf gui-app:*lisp-app* (gui-app:make-lisp-app nil))
         (gui-window-gtk:window-creation-from-simulation :testing experimental-window)
         experimental-window)
