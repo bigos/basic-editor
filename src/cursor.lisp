@@ -18,6 +18,12 @@
       (max 0 (1- (- (end row) (home row))))
       0))
 
+(defun %row-last-index-pos (row)
+  "Return the last valid character position within ROW, or (HOME ROW) if ROW is empty."
+  (if (and row (> (end row) (home row)))
+      (1- (end row))
+      (if row (home row) 0)))
+
 (defun %find-row-for-position (text-structure position)
   (let* ((data (data text-structure))
          (count (hash-table-count data)))
@@ -46,7 +52,7 @@
                   (row cursor) (row the-row)
                   (col cursor) (max 0 (- position (home the-row))))
             (let ((clamped-pos (max (home the-row)
-                                    (min position (1- (end the-row))))))
+                                    (min position (%row-last-index-pos the-row)))))
               (warn "moving cursor outside normal range ~S"
                     (list :position position :row the-row))
               (setf (text-position cursor) clamped-pos
@@ -76,7 +82,7 @@
 
 (defmethod move-cursor-left ((model basic-editor-model))
   (let ((pos (text-position (cursor model))))
-    (when (> pos 0)
+    (when (and pos (> pos 0))
       (move-cursor-to-position model (1- pos)))))
 
 (defmethod move-cursor-right ((model basic-editor-model))
@@ -92,7 +98,7 @@
     (when previous-row
       (move-cursor-to-position model
                               (max (home previous-row)
-                                   (min (1- (end previous-row))
+                                   (min (%row-last-index-pos previous-row)
                                         (+ column (home previous-row))))))))
 
 (defmethod move-cursor-down ((model basic-editor-model) ignored)
@@ -102,7 +108,7 @@
     (when next-row
       (move-cursor-to-position model
                               (max (home next-row)
-                                   (min (1- (end next-row))
+                                   (min (%row-last-index-pos next-row)
                                         (+ column (home next-row))))))))
 
 (defmethod move-cursor-home ((model basic-editor-model))
@@ -114,9 +120,7 @@
   (declare (ignore ignored))
   (let ((cur-row (current-row (text-structure model) (cursor model))))
     (when cur-row
-      (move-cursor-to-position model
-                              (max (home cur-row)
-                                   (1- (end cur-row)))))))
+      (move-cursor-to-position model (%row-last-index-pos cur-row)))))
 
 (defmethod move-cursor-first-line-home ((model basic-editor-model))
   (move-cursor-to-position model 0))
@@ -124,6 +128,4 @@
 (defmethod move-cursor-last-line-end ((model basic-editor-model))
   (let ((last (last-row (text-structure model))))
     (when last
-      (move-cursor-to-position model
-                              (max (home last)
-                                   (1- (end last)))))))
+      (move-cursor-to-position model (%row-last-index-pos last)))))
