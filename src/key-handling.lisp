@@ -114,6 +114,11 @@
          (format t "keyboard selected redo~%")
          (redo-edit model))
 
+        ((or (match-key "q" '(:CTRL))
+             (match-key "q" '(:ALT)))
+         (format t "keyboard selected quit~%")
+         (request-quit model))
+
         ((match-key "j" '(:CTRL))
          (insert-character-at-cursor model (format nil "~%") nil)
          (move-cursor-down model :ignored)
