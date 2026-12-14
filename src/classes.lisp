@@ -59,6 +59,10 @@
    (current-file :documentation "A cons used in open-file and other file dialogs.")
    (modified-p :std nil
                :documentation "Non-nil when buffer has unsaved changes.")
+   (undo-stack :std nil
+               :documentation "List of previous editor snapshots for undo.")
+   (redo-stack :std nil
+               :documentation "List of undone editor snapshots for redo.")
    (wrap-at-column :std 80
                    :documentation "Column threshold when wrapping text.")
    (selection-anchor :std nil
