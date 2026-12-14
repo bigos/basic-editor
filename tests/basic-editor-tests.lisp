@@ -491,6 +491,73 @@
 
 (in-suite basic-editor-text)
 
+(in-suite basic-editor-text)
+
+(test undo-and-redo-restore-text-cursor-and-stacks
+  "Ctrl-z undoes edits and deletions, Ctrl-Shift-z / Ctrl-y redoes them, and new edits clear redo-stack."
+  (let* ((experimental-window (main :testing t))
+         (model be::*basic-editor-model*))
+    (process-event experimental-window :key-pressed (list "a" "a" 97 nil))
+    (process-event experimental-window :key-pressed (list "b" "b" 98 nil))
+    (process-event experimental-window :key-pressed (list "c" "c" 99 nil))
+    (is (string= "abc" (be::%text->string (be::text model))))
+    (is (= 3 (be::text-position (be::cursor model))))
+
+    ;; Undo "c", then "b"
+    (process-event experimental-window :key-pressed (list "z" "z" 122 '(:CTRL)))
+    (is (string= "ab" (be::%text->string (be::text model))))
+    (is (= 2 (be::text-position (be::cursor model))))
+    (is-true (be::redo-stack model))
+
+    (process-event experimental-window :key-pressed (list "z" "z" 122 '(:CTRL)))
+    (is (string= "a" (be::%text->string (be::text model))))
+    (is (= 1 (be::text-position (be::cursor model))))
+
+    ;; Redo via Ctrl-Shift-z and Ctrl-y
+    (process-event experimental-window :key-pressed (list "Z" "z" 122 '(:CTRL :SHIFT)))
+    (is (string= "ab" (be::%text->string (be::text model))))
+    (is (= 2 (be::text-position (be::cursor model))))
+
+    (process-event experimental-window :key-pressed (list "y" "y" 121 '(:CTRL)))
+    (is (string= "abc" (be::%text->string (be::text model))))
+    (is (= 3 (be::text-position (be::cursor model))))
+
+    ;; New edit after undo clears redo-stack
+    (process-event experimental-window :key-pressed (list "z" "z" 122 '(:CTRL)))
+    (is-true (be::redo-stack model))
+    (process-event experimental-window :key-pressed (list "x" "x" 120 nil))
+    (is (string= "abx" (be::%text->string (be::text model))))
+    (is (null (be::redo-stack model)))
+
+    ;; new-file clears both undo-stack and redo-stack
+    (be::new-file model)
+    (is (null (be::undo-stack model)))
+    (is (null (be::redo-stack model)))))
+
+(test open-file-clears-undo-and-redo-stacks
+  "Opening a file clears any prior undo and redo history."
+  (let* ((experimental-window (main :testing t))
+         (model be::*basic-editor-model*)
+         (tmp-path (format nil "/tmp/basic-editor-undo-open-~A.txt"
+                           (get-universal-time))))
+    (unwind-protect
+         (progn
+           (alexandria:write-string-into-file "loaded"
+                                              tmp-path
+                                              :if-exists :supersede
+                                              :if-does-not-exist :create)
+           (process-event experimental-window :key-pressed (list "q" "q" 113 nil))
+           (process-event experimental-window :key-pressed (list "z" "z" 122 '(:CTRL)))
+           (is-true (be::undo-stack model))
+           (is-true (be::redo-stack model))
+
+           (be::open-file (cons :selected tmp-path))
+           (is (string= "loaded" (be::%text->string (be::text model))))
+           (is (null (be::undo-stack model)))
+           (is (null (be::redo-stack model))))
+      (when (probe-file tmp-path)
+        (delete-file tmp-path)))))
+
 (test modified-p-tracks-edits-and-resets-on-save-open-new
   "modified-p starts NIL, becomes T on buffer edits, and clears on save, open, and new-file."
   (let* ((experimental-window (main :testing t))

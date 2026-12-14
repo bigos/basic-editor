@@ -105,6 +105,15 @@
          (format t "keyboard selected direct save~%")
          (save-current-file model))
 
+        ((match-key "z" '(:CTRL))
+         (format t "keyboard selected undo~%")
+         (undo-edit model))
+
+        ((or (match-key "z" '(:CTRL :SHIFT))
+             (match-key "y" '(:CTRL)))
+         (format t "keyboard selected redo~%")
+         (redo-edit model))
+
         ((match-key "j" '(:CTRL))
          (insert-character-at-cursor model (format nil "~%") nil)
          (move-cursor-down model :ignored)
