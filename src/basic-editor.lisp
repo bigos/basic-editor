@@ -425,4 +425,99 @@ insertion with a single undo snapshot and a single text-structure reload."
       (when (< s e)
         (let ((removed (subseq text s e)))
           (%push-undo-snapshot model)
-          (setf
+          (setf (text model) (sy:rope (concatenate 'string
+                                                   (subseq text 0 s)
+                                                   (subseq text e)))
+                (modified-p model) t)
+          (reload-text-structure model)
+          (move-cursor-to-position model s)
+          (%clamp-selection-anchor model (%text-length (text model)))
+          removed)))))
+
+(defun cut-text-to-clipboard (str &optional (model *basic-editor-model*) start end)
+  (when (stringp str)
+    (backend-set-clipboard *editor-backend* str)
+    (when (and model start end)
+      (delete-range model start end))
+    str))
+
+(defun selected-text-and-range (model start end)
+  (when (and model start end)
+    (let* ((text (%text->string (text model)))
+           (len (length text))
+           (s (max 0 (min start end len)))
+           (e (max start end)))
+      (setf e (max s (min e len)))
+      (when (< s e)
+        (values (subseq text s e) s e)))))
+
+(defun select-all (&optional (model *basic-editor-model*))
+  (when (and model (cursor model))
+    (let ((len (%text-length (text model))))
+      (if (plusp len)
+          (progn
+            (setf (selection-anchor model) 0)
+            (move-cursor-to-position model len))
+          (clear-selection model)))))
+
+(defun clear-selection (model)
+  (when model
+    (setf (selection-anchor model) nil)))
+
+(defun ensure-selection-anchor (model)
+  (when (and model
+             (null (selection-anchor model))
+             (cursor model))
+    (setf (selection-anchor model)
+          (or (text-position (cursor model)) 0))))
+
+(defun selection-range (model)
+  (when (and model
+             (selection-anchor model)
+             (cursor model)
+             (text-position (cursor model)))
+    (let* ((a (selection-anchor model))
+           (b (text-position (cursor model)))
+           (start (min a b))
+           (end (max a b)))
+      (when (< start end)
+        (cons start end)))))
+
+(defun copy-selection (&optional (model *basic-editor-model*))
+  (let ((range (selection-range model)))
+    (when range
+      (multiple-value-bind (str s e)
+          (selected-text-and-range model (car range) (cdr range))
+        (declare (ignore s e))
+        (when str
+          (copy-text-to-clipboard str))))))
+
+(defun cut-selection (&optional (model *basic-editor-model*))
+  (let ((range (selection-range model)))
+    (when range
+      (multiple-value-bind (str s e)
+          (selected-text-and-range model (car range) (cdr range))
+        (when str
+          (cut-text-to-clipboard str model s e)
+          (clear-selection model))))))
+
+(defmethod delete-character-at-cursor ((model basic-editor-model))
+  (when (and model (cursor model))
+    (let ((sel (selection-range model)))
+      (if sel
+          (progn
+            (delete-range model (car sel) (cdr sel))
+            (clear-selection model))
+          (let* ((cur-pos (text-position (cursor model)))
+                 (text (%text->string (text model))))
+            (when (and (not (string= text ""))
+                       cur-pos
+                       (>= cur-pos 0)
+                       (< cur-pos (length text)))
+              (%push-undo-snapshot model)
+              (setf (text model) (sy:rope (concatenate 'string
+                                                       (subseq text 0 cur-pos)
+                                                       (subseq text (1+ cur-pos))))
+                    (modified-p model) t)
+              (reload-text-structure model)
+              (move-cursor-to-position model cur-pos)))))))

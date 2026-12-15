@@ -20,27 +20,34 @@
           (gui-drawing:normalize-damage-rect rect)))))
 
 (defun %note-editor-motion-damage (lisp-window model prev-mouse-pos new-mouse-pos)
-  "Queue damage around previous and new pointer overlay positions when visible."
+  "Queue damage around previous and new pointer overlay positions when visible.
+Returns non-nil if at least one damage rect was queued."
   (declare (ignore model))
-  (flet ((note-pos (pos)
-           (when (and pos (car pos) (cdr pos))
-             (let* ((mx (car pos))
-                    (my (cdr pos))
-                    ;; Matches render-mouse polygon span (+50 x, +50 y, +6..+15 offsets)
-                    (rect (list :x (- mx 4)
-                                :y (- my 4)
-                                :w 74
-                                :h 74)))
-               (gui-window:note-damage lisp-window rect)))))
-    (note-pos prev-mouse-pos)
-    (note-pos new-mouse-pos)))
+  (let ((queued-p nil))
+    (flet ((note-pos (pos)
+             (when (and pos (car pos) (cdr pos))
+               (let* ((mx (car pos))
+                      (my (cdr pos))
+                      ;; Matches render-mouse polygon span (+50 x, +50 y, +6..+15 offsets)
+                      (rect (list :x (- mx 4)
+                                  :y (- my 4)
+                                  :w 74
+                                  :h 74)))
+                 (gui-window:note-damage lisp-window rect)
+                 (setf queued-p t)))))
+      (note-pos prev-mouse-pos)
+      (note-pos new-mouse-pos))
+    queued-p))
 
 (defun %note-editor-target-damage (lisp-window model char-child)
-  "Queue targeted damage for CHAR-CHILD and status/viewport area if available."
+  "Queue targeted damage for CHAR-CHILD and status/viewport area if available.
+Returns non-nil if at least one damage rect was queued."
   (let ((char-rect (%box-damage-rect char-child 4))
-        (container (and model (the-container model))))
+        (container (and model (the-container model)))
+        (queued-p nil))
     (when char-rect
-      (gui-window:note-damage lisp-window char-rect))
+      (gui-window:note-damage lisp-window char-rect)
+      (setf queued-p t))
     (when (and container
                (boxes:coordinates-absolute container)
                (boxes:width container)
@@ -51,7 +58,9 @@
        (list :x (boxes:x (boxes:coordinates-absolute container))
              :y 48
              :w (boxes:width container)
-             :h 36)))))
+             :h 36))
+      (setf queued-p t))
+    queued-p))
 
 (defun %find-character-under-mouse (model)
   (let ((container (the-container model)))
@@ -119,11 +128,13 @@
        nil)
       (:motion
        (destructuring-bind ((x y)) args
-         (let ((prev-pos (and model (mouse-position model))))
+         (let ((prev-pos (and model (mouse-position model)))
+               (queued-p nil))
            (when model
              (setf (mouse-position model) (cons x y)))
            (gui-app:mouse-motion-enter lisp-window x y)
-           (%note-editor-motion-damage lisp-window model prev-pos (cons x y))
+           (when (%note-editor-motion-damage lisp-window model prev-pos (cons x y))
+             (setf queued-p t))
            (when (and model
                       gui-app:*lisp-app*
                       (member 1 (gui-app:mouse-buttons gui-app:*lisp-app*))
@@ -133,21 +144,23 @@
                  (move-cursor-to model
                                  (row char-child-found)
                                  (col char-child-found))
-                 (%note-editor-target-damage lisp-window model char-child-found))))
-           (setf redraw-mode :partial))))
+                 (when (%note-editor-target-damage lisp-window model char-child-found)
+                   (setf queued-p t)))))
+           (when queued-p
+             (setf redraw-mode :partial)))))
       (:motion-enter
        (destructuring-bind ((x y)) args
          (let ((prev-pos (and model (mouse-position model))))
            (when model
              (setf (mouse-position model) (cons x y)))
            (gui-app:mouse-motion-enter lisp-window x y)
-           (%note-editor-motion-damage lisp-window model prev-pos (cons x y))
-           (setf redraw-mode :partial))))
+           (when (%note-editor-motion-damage lisp-window model prev-pos (cons x y))
+             (setf redraw-mode :partial)))))
       (:motion-leave
        (let ((prev-pos (and model (mouse-position model))))
          (gui-app:mouse-motion-leave)
-         (%note-editor-motion-damage lisp-window model prev-pos nil)
-         (setf redraw-mode :partial)))
+         (when (%note-editor-motion-damage lisp-window model prev-pos nil)
+           (setf redraw-mode :partial))))
       (:focus-enter
        nil)
       (:focus-leave
@@ -169,8 +182,8 @@
                              (col char-child-found))
              (when (eql button 1)
                (ensure-selection-anchor model))
-             (%note-editor-target-damage lisp-window model char-child-found)))
-         (setf redraw-mode :partial)))
+             (when (%note-editor-target-damage lisp-window model char-child-found)
+               (setf redraw-mode :partial))))))
       (:released
        (destructuring-bind ((button x y)) args
          (gui-app:mouse-button-released button)
