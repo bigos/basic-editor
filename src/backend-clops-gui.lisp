@@ -2,104 +2,93 @@
 
 (in-package #:basic-editor)
 
-;;; ========================== clops-gui Adapter ===============================
+;;; ========================== CLOPS-GUI Backend =============================
 
 (defclass/std clops-gui-backend (editor-backend)
-  ((window :std nil)
-   (testing-p :std nil)))
+  ((window :std nil)))
+
+(defun %clops-gui-testing-p (backend)
+  (or (eq *environment* :testing)
+      (null (and backend (window backend)))))
 
 (defmethod backend-set-clipboard ((backend clops-gui-backend) text)
-  (gui-window-gtk:clipboard-set-text text))
+  (unless (%clops-gui-testing-p backend)
+    (gui-window:copy-to-clipboard text))
+  text)
 
 (defmethod backend-read-clipboard ((backend clops-gui-backend) on-text)
-  (gui-window-gtk:clipboard-read-text on-text))
+  (if (%clops-gui-testing-p backend)
+      (when on-text
+        (funcall on-text ""))
+      (gui-window:read-clipboard-text on-text)))
 
 (defmethod backend-present-open-dialog ((backend clops-gui-backend) &key title initial-folder)
   (declare (ignore title initial-folder))
-  (gui-window-gtk:present-file-open-dialog))
+  (unless (%clops-gui-testing-p backend)
+    (file-open-selector))
+  nil)
 
 (defmethod backend-present-save-dialog ((backend clops-gui-backend) &key title initial-folder initial-file)
-  (gui-window-gtk:present-file-save-dialog
-   :title (or title "Save me As")
-   :initial-folder initial-folder
-   :initial-file initial-file))
+  (declare (ignore title initial-folder initial-file))
+  (unless (%clops-gui-testing-p backend)
+    (file-save-selector))
+  nil)
 
 (defmethod backend-present-about-dialog ((backend clops-gui-backend) info-plist)
-  (gui-window-gtk:present-about-dialog info-plist))
+  (unless (%clops-gui-testing-p backend)
+    (let ((win (or (window backend) *basic-editor-window*)))
+      (when win
+        (apply #'gui-window:show-about-dialog win info-plist))))
+  nil)
 
 (defmethod backend-confirm-discard ((backend clops-gui-backend) prompt)
-  (if (or (testing-p backend) (eq *environment* :testing))
-      (funcall *confirm-discard-modified-fn* prompt)
-      (let* ((pkg (find-package :gui-window-gtk))
-             (sym (and pkg (find-symbol "CONFIRM-DIALOG" pkg)))
-             (gtk-res (when (and sym (fboundp sym))
-                        (funcall (symbol-function sym)
-                                 :title "Unsaved Changes"
-                                 :message prompt))))
-        (or gtk-res
-            (funcall *confirm-discard-modified-fn* prompt)))))
+  (declare (ignore backend))
+  (funcall *confirm-discard-modified-fn* prompt))
 
 (defmethod backend-request-redraw ((backend clops-gui-backend) window &key full-p damage-rects log)
-  (unless (or (testing-p backend) (eq *environment* :testing))
-    (cond
-      (full-p
-       (let* ((m (model backend))
-              (w (or (and window (boxes:width window))
-                     (and window (car (gui-window:dimensions window)))
-                     (and m (world m) (boxes:width (world m)))
-                     600))
-              (h (or (and window (boxes:height window))
-                     (and window (cdr (gui-window:dimensions window)))
-                     (and m (world m) (boxes:height (world m)))
-                     400)))
-         (when window
-           (gui-window:note-full-damage window w h))))
-      (damage-rects
-       (when window
-         (gui-window:note-damage window damage-rects))))
-    (when (and window (gui-window:has-pending-damage-p window))
-      (gui-window:flush-damage window log))))
+  (declare (ignore log))
+  (let ((target-win (or window (and backend (window backend)))))
+    (unless (or (eq *environment* :testing) (null target-win))
+      (cond
+        (full-p
+         (gui-window:request-redraw target-win))
+        (damage-rects
+         (if (and (consp damage-rects) (consp (first damage-rects)))
+             (dolist (rect damage-rects)
+               (when rect
+                 (gui-window:note-damage target-win rect)))
+             (gui-window:note-damage target-win damage-rects)))
+        (t
+         (gui-window:request-redraw target-win)))))
+  nil)
 
 (defmethod backend-focus-editor ((backend clops-gui-backend) window)
-  (unless (or (testing-p backend) (eq *environment* :testing))
-    (when window
-      (gui-window:steal-focus window))))
+  (let ((target-win (or window (and backend (window backend)))))
+    (unless (or (eq *environment* :testing) (null target-win))
+      (gui-window:focus-editor-area target-win)))
+  nil)
 
 (defmethod backend-quit ((backend clops-gui-backend))
-  (unless (or (testing-p backend) (eq *environment* :testing))
-    (gui-window-gtk:close-all-windows-and-quit)))
+  (unless (%clops-gui-testing-p backend)
+    (let ((win (window backend)))
+      (when win
+        (gui-window:close-window win))))
+  nil)
 
 (defun start-clops-gui-editor (&key (testing nil) (background t))
+  (setf *environment* (if testing :testing nil))
   (let* ((model (make-instance 'basic-editor-model))
-         (backend (make-instance 'clops-gui-backend
-                                 :model model
-                                 :testing-p testing)))
-    (setf *basic-editor-model* model
-          boxes:*model* model
-          *editor-backend* backend
-          gui-app:*client*
-          (make-instance 'gui-app:client
-                         :process-event 'basic-editor:process-event
-                         :draw 'basic-editor:draw-window
-                         :menu-bar 'basic-editor:menu-bar
-                         :open-file 'basic-editor:open-file
-                         :cancel-open 'basic-editor:cancel-open-file
-                         :save-file 'basic-editor:save-file
-                         :cancel-save 'basic-editor:cancel-save-file)
-          gui-window-gtk:*initial-window-width* 600
-          gui-window-gtk:*initial-window-height* 400
-          gui-window-gtk:*initial-title* "Basic-Editor")
-    (if testing
-        (let ((win (make-instance 'basic-editor-window)))
-          (setf *environment* :testing
-                (window backend) win
-                (gui-window:gir-window win) :testing
-                gui-app:*lisp-app* (gui-app:make-lisp-app nil))
-          (gui-window-gtk:window-creation-from-simulation :testing win)
-          win)
-        (let ((win (make-instance 'basic-editor-window)))
-          (setf *environment* :development
-                (window backend) win)
-          (if background
-              (gui-window-gtk:window-main-async win)
-              (gui-window-gtk:window-main win))))))
+         (backend (make-instance 'clops-gui-backend :model model))
+         (experimental-window (make-instance 'basic-editor-window
+                                             :testing testing
+                                             :background background)))
+    (setf (window backend) experimental-window
+          *basic-editor-model* model
+          *basic-editor-window* experimental-window
+          *editor-backend* backend)
+    (set-up experimental-window)
+    (when (and (not testing) (not background))
+      (setf gui-app:*lisp-app*
+            (make-instance 'gui-app:lisp-app :window experimental-window))
+      (gui-app:start-app gui-app:*lisp-app*))
+    experimental-window))
