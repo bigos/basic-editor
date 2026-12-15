@@ -85,8 +85,8 @@
           *editor-backend* backend)
     (setf gui-app:*client*
           (make-instance 'gui-app:client
-                         :process-event (lambda (win ev args)
-                                          (apply #'process-event win ev args))
+                         :process-event (lambda (win ev &rest args)
+                                          (apply #'process-event win ev (list args)))
                          :draw #'draw-window
                          :menu-bar #'menu-bar
                          :open-file #'open-file

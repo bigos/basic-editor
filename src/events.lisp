@@ -193,25 +193,28 @@
                (list button x y))))
       (:scroll
        nil)
-      (:resize
-       (destructuring-bind ((w h)) args
-         (unless (eq *environment* :testing)
-           (gui-window:window-resize w h lisp-window))
-         (setf (width lisp-window) w
-               (height lisp-window) h)
-         (when (and model (world model))
-           (let* ((font-size 18)
-                  (text-for-size "pOly()/_")
-                  (text-data (text-size text-for-size font-size))
-                  (bwidth (floor (/ (getf text-data :width)
-                                    (length text-for-size))))
-                  ;; The viewport's text container will be (max 20 (- w 40)) wide.
-                  (container-width (max 20 (- w 40))))
-             (when (plusp bwidth)
-               (setf (wrap-at-column model)
-                     (%compute-wrap-column model container-width bwidth))
-               (reload-text-structure model))))
-         (setf redraw-mode :full)))
+            (:resize
+       (let ((dims (if (and (= (length args) 1) (consp (first args)))
+                       (first args)
+                       args)))
+         (destructuring-bind (w h) dims
+           (unless (eq *environment* :testing)
+             (gui-window:window-resize w h lisp-window))
+           (setf (width lisp-window) w
+                 (height lisp-window) h)
+           (when (and model (world model))
+             (let* ((font-size 18)
+                    (text-for-size "pOly()/_")
+                    (text-data (text-size text-for-size font-size))
+                    (bwidth (floor (/ (getf text-data :width)
+                                      (length text-for-size))))
+                    ;; The viewport's text container will be (max 20 (- w 40)) wide.
+                    (container-width (max 20 (- w 40))))
+               (when (plusp bwidth)
+                 (setf (wrap-at-column model)
+                       (%compute-wrap-column model container-width bwidth))
+                 (reload-text-structure model))))
+           (setf redraw-mode :full))))
       (:key-pressed
        (destructuring-bind ((entered key-name key-code mods)) args
          (handle-key-pressed entered key-name key-code mods lisp-window)

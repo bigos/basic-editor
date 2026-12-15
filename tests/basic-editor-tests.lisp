@@ -1018,4 +1018,3 @@
                           (plusp (getf r :w))
                           (plusp (getf r :h))))
                    rects))))))
-;;; tests pass
