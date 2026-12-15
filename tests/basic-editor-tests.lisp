@@ -936,20 +936,20 @@
 
 (test custom-backend-start-and-discard-hook
       "CUSTOM-BACKEND initializes model/backend and delegates discard confirmation."
-      (let ((prompt-seen nil)
-            (be::*confirm-discard-modified-fn*
-              (lambda (prompt)
-                (setf prompt-seen prompt)
-                nil)))
-        (multiple-value-bind (model backend)
-            (be:start-custom-editor :window :custom-win)
-          (is (typep model 'be::basic-editor-model))
-          (is (typep backend 'be:custom-backend))
-          (is (eq model be::*basic-editor-model*))
-          (is (eq backend be:*editor-backend*))
-          (is (eq :custom-win (be::window backend)))
-          (is-false (be:backend-confirm-discard backend "Discard changes?"))
-          (is (string= "Discard changes?" prompt-seen)))))
+      (let ((prompt-seen nil))
+        (let ((be::*confirm-discard-modified-fn*
+                (lambda (prompt)
+                  (setf prompt-seen prompt)
+                  nil)))
+          (multiple-value-bind (model backend)
+              (be:start-custom-editor :window :custom-win)
+            (is (typep model 'be::basic-editor-model))
+            (is (typep backend 'be:custom-backend))
+            (is (eq model be::*basic-editor-model*))
+            (is (eq backend be:*editor-backend*))
+            (is (eq :custom-win (be::window backend)))
+            (is-false (be:backend-confirm-discard backend "Discard changes?"))
+            (is (string= "Discard changes?" prompt-seen))))))
 
 (test clops-gui-backend-testing-mode-safeguards
       "CLOPS-GUI-BACKEND in testing mode respects *confirm-discard-modified-fn* and avoids GTK calls."
