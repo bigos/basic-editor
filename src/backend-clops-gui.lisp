@@ -86,7 +86,7 @@
     (setf gui-app:*client*
           (make-instance 'gui-app:client
                          :process-event (lambda (win ev &rest args)
-                                          (apply #'process-event win ev (list args)))
+                                          (apply #'process-event win ev args))
                          :draw #'draw-window
                          :menu-bar #'menu-bar
                          :open-file #'open-file
