@@ -920,19 +920,19 @@
 (in-suite basic-editor-backend)
 
 (test headless-backend-clipboard-and-redraw-log
-  "HEADLESS-BACKEND stores clipboard text and logs redraw requests without GTK."
-  (let* ((be (make-instance 'be:headless-backend))
-         (be:*editor-backend* be)
-         (read-back nil))
-    (is (string= "hello" (be:copy-text-to-clipboard "hello")))
-    (be:paste-from-clipboard (make-instance 'be:basic-editor-model))
-    (be:backend-read-clipboard be (lambda (txt) (setf read-back txt)))
-    (is (string= "hello" read-back))
-    (be:backend-request-redraw be :win-1 :full-p t :log "full")
-    (be:backend-request-redraw be :win-1 :full-p nil :damage-rects '((:x 1 :y 2 :w 3 :h 4)))
-    (is (= 2 (length (be::redraw-log be))))
-    (is-true (be:backend-confirm-discard be "Discard?"))
-    (is (null (be:backend-quit be)))))
+      "HEADLESS-BACKEND stores clipboard text and logs redraw requests without GTK."
+      (let* ((be (make-instance 'be:headless-backend))
+             (be:*editor-backend* be)
+             (read-back nil))
+        (is (string= "hello" (be::copy-text-to-clipboard "hello")))
+        (be::paste-from-clipboard (make-instance 'be:basic-editor-model))
+        (be:backend-read-clipboard be (lambda (txt) (setf read-back txt)))
+        (is (string= "hello" read-back))
+        (be:backend-request-redraw be :win-1 :full-p t :log "full")
+        (be:backend-request-redraw be :win-1 :full-p nil :damage-rects '((:x 1 :y 2 :w 3 :h 4)))
+        (is (= 2 (length (be::redraw-log be))))
+        (is-true (be:backend-confirm-discard be "Discard?"))
+        (is (null (be:backend-quit be)))))
 
 (test custom-backend-start-and-discard-hook
   "CUSTOM-BACKEND initializes model/backend and delegates discard confirmation."
