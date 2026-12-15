@@ -995,10 +995,14 @@
   (with-fixture prepare-text ((file-single-line-fname))
     (let* ((hbe (make-instance 'be:headless-backend))
            (be:*editor-backend* hbe)
-           (first-char (first (char-kids model))))
+           (first-char (first (char-kids model)))
+           (boxes:*model* (make-instance 'boxes:model :mouse-position '(26 . 346))))
       (is-true first-char)
-      (setf (boxes:coordinates-absolute first-char)
-            (boxes:make-coordinates-absolute 24 344))
+      (setf (boxes:parent first-char) nil
+            (boxes:coordinates-relative first-char)
+            (boxes:make-coordinates-relative 24 344)
+            (boxes:width first-char) 10
+            (boxes:height first-char) 18)
       (setf (be::mouse-position model) '(26 . 346))
       (process-event experimental-window :pressed '(1 26 346))
       (is (= 1 (length (be::redraw-log hbe))))
@@ -1014,3 +1018,4 @@
                           (plusp (getf r :w))
                           (plusp (getf r :h))))
                    rects))))))
+;;; tests pass
