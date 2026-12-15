@@ -83,7 +83,7 @@
   (example-text-content "single_line_one_character_no_newline.txt"))
 
 (defun file-single-line-one-character-with-newline-fname ()
-  (%example-text-path "single_line_one_character_with-newline.txt"))
+  (%example-text-path "single_line_one_character_with_newline.txt"))
 
 (defun file-single-line-one-character-with-newline-content ()
   (example-text-content "single_line_one_character_with_newline.txt"))
