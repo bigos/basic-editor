@@ -27,6 +27,18 @@
 (defun model-text-wrap (model)
   (eq (text-wrap model) :wrap))
 
+(defun %compute-wrap-column (model container-width char-width)
+  (if (and container-width
+           char-width
+           (> char-width 0))
+      (max 1
+           (- (floor (/ container-width 10))
+              (case (text-wrap model)
+                (:trim 2)
+                (:wrap 3)
+                (t 3))))
+      80))
+
 (defun calculate-chars (model width-text-container height-text-container)
   (assert (typep model 'basic-editor-model))
   (let* ((margin-horizontal 0)
@@ -167,7 +179,7 @@
          (bottom-margin 0)
          (view-h (max 20 (- world-h status-h bottom-margin)))
          (text-container (make-node 20
-                                    340
+                                    90
                                     (max 20 (- world-w 40))
                                     view-h
                                     "yellow"))
@@ -177,7 +189,7 @@
     (add-children text-container (getf calculated-characters :chars))
     (add-children text-container (getf calculated-characters :cursor))
 
-    (let ((viewport-row (make-node-right 20 340 (max 20 (- world-w 40)) view-h "black")))
+    (let ((viewport-row (make-node-right 20 90 (max 20 (- world-w 40)) view-h "black")))
       (add-children viewport-row
                     (list text-container))
       viewport-row)))
@@ -270,3 +282,6 @@
           (drrr)
           (cairo:set-source-rgb 0.0 0.0 0.0)
           (cairo:stroke))))))
+
+
+;;; it was a big mistake

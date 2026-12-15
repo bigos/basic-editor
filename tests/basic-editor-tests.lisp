@@ -139,6 +139,10 @@
   :description "Suite for testing Enter"
   :in basic-editor-text)
 
+(def-suite basic-editor-backend
+  :description "Suite for GUI backend protocol and adapters"
+  :in basic-editor-suite)
+
 (in-suite equality)
 
 (test test-equality
@@ -877,8 +881,6 @@
     (is (null (be::valid-cursor-position model 0 2)))
     (is (null (be::valid-cursor-position model 1 0)))))
 
-(in-suite basic-editor-cursor-validation)
-
 (test valid-cursor-position-checks-target-row-length-and-types
   "valid-cursor-position checks column against target row and rejects non-integers."
   (with-fixture prepare-text-no-window ((format nil "abcdef~%xy~%"))
@@ -914,3 +916,105 @@
       (dotimes (_ (+ max-col 10))
         (process-event experimental-window :key-pressed '("f" "f" 41 (:ctrl))))
       (is (<= (be::first-column (be::view-port model)) text-max-col)))))
+
+(in-suite basic-editor-backend)
+
+(test headless-backend-clipboard-and-redraw-log
+  "HEADLESS-BACKEND stores clipboard text and logs redraw requests without GTK."
+  (let* ((be (make-instance 'be:headless-backend))
+         (be:*editor-backend* be)
+         (read-back nil))
+    (is (string= "hello" (be::copy-text-to-clipboard "hello")))
+    (be::paste-from-clipboard (make-instance 'be::basic-editor-model))
+    (be:backend-read-clipboard be (lambda (txt) (setf read-back txt)))
+    (is (string= "hello" read-back))
+    (be:backend-request-redraw be :win-1 :full-p t :log "full")
+    (be:backend-request-redraw be :win-1 :full-p nil :damage-rects '((:x 1 :y 2 :w 3 :h 4)))
+    (is (= 2 (length (be::redraw-log be))))
+    (is-true (be:backend-confirm-discard be "Discard?"))
+    (is (null (be:backend-quit be)))))
+
+(test custom-backend-start-and-discard-hook
+  "CUSTOM-BACKEND initializes model/backend and delegates discard confirmation."
+  (let ((prompt-seen nil))
+    (let ((be::*confirm-discard-modified-fn*
+            (lambda (prompt)
+              (setf prompt-seen prompt)
+              nil)))
+      (multiple-value-bind (model backend)
+          (be:start-custom-editor :window :custom-win)
+        (is (typep model 'be::basic-editor-model))
+        (is (typep backend 'be:custom-backend))
+        (is (eq model be::*basic-editor-model*))
+        (is (eq backend be:*editor-backend*))
+        (is (eq :custom-win (be::window backend)))
+        (is-false (be:backend-confirm-discard backend "Discard changes?"))
+        (is (string= "Discard changes?" prompt-seen))))))
+
+(test clops-gui-backend-testing-mode-safeguards
+  "CLOPS-GUI-BACKEND in testing mode respects *confirm-discard-modified-fn* and avoids GTK calls."
+  (let* ((win (main :testing t))
+         (model be::*basic-editor-model*)
+         (backend be:*editor-backend*)
+         (be::*confirm-discard-modified-fn*
+           (lambda (prompt)
+             (declare (ignore prompt))
+             nil)))
+    (is (typep backend 'be:clops-gui-backend))
+    (is (eq win (be::window backend)))
+    (process-event win :key-pressed (list "x" "x" 120 nil))
+    (is-true (be::modified-p model))
+    (is-false (be::new-file model))
+    (is-false (be::request-quit model))
+    (is (null (be::backend-request-redraw backend win :full-p t)))
+    (is (null (be::backend-request-redraw backend win
+                                         :full-p nil
+                                         :damage-rects '((:x 0 :y 0 :w 20 :h 20)))))
+    (is (null (be::backend-focus-editor backend win)))
+    (is (null (be::backend-quit backend)))))
+
+(test process-event-routes-motion-damage-rects-through-backend
+  "Motion events send partial damage rects through *editor-backend*."
+  (let* ((win (main :testing t))
+         (model be::*basic-editor-model*)
+         (hbe (make-instance 'be:headless-backend))
+         (be:*editor-backend* hbe))
+    (setf (be::mouse-position model) '(10 . 20))
+    (process-event win :motion '(30 40))
+    (is (= 1 (length (be::redraw-log hbe))))
+    (let* ((entry (first (be::redraw-log hbe)))
+           (rects (getf entry :damage-rects)))
+      (is (null (getf entry :full-p)))
+      (is (= 2 (length rects)))
+      (is (every (lambda (r)
+                   (and (getf r :x) (getf r :y) (getf r :w) (getf r :h)))
+                 rects)))))
+
+(test process-event-routes-target-damage-rects-on-click
+  "Clicking a character box routes target damage rects through *editor-backend*."
+  (with-fixture prepare-text ((file-single-line-fname))
+    (let* ((hbe (make-instance 'be:headless-backend))
+           (be:*editor-backend* hbe)
+           (first-char (first (char-kids model)))
+           (boxes:*model* (make-instance 'boxes:model :mouse-position '(26 . 346))))
+      (is-true first-char)
+      (setf (boxes:parent first-char) nil
+            (boxes:coordinates-relative first-char)
+            (boxes:make-coordinates-relative 24 344)
+            (boxes:width first-char) 10
+            (boxes:height first-char) 18)
+      (setf (be::mouse-position model) '(26 . 346))
+      (process-event experimental-window :pressed '(1 26 346))
+      (is (= 1 (length (be::redraw-log hbe))))
+      (let* ((entry (first (be::redraw-log hbe)))
+             (rects (getf entry :damage-rects)))
+        (is (null (getf entry :full-p)))
+        (is (>= (length rects) 1))
+        (is (every (lambda (r)
+                     (and (numberp (getf r :x))
+                          (numberp (getf r :y))
+                          (numberp (getf r :w))
+                          (numberp (getf r :h))
+                          (plusp (getf r :w))
+                          (plusp (getf r :h))))
+                   rects))))))
