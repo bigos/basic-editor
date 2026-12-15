@@ -147,7 +147,7 @@
 
         ((match-key "f" '(:ALT))
          (format t "keyboard selected open~%")
-         (backend-present-open-dialog *editor-backend*))
+         (gui-window-gtk:present-file-open-dialog))
 
         ((match-key "s" '(:ALT))
          (format t "keyboard selected save~%")
@@ -155,7 +155,7 @@
 
         ((match-key "a" '(:ALT))
          (format t "keyboard selected about~%")
-         (backend-present-about-dialog *editor-backend* (about-dialog)))
+         (gui-window-gtk:present-about-dialog (about-dialog)))
 
         ((match-key "w" '(:ALT))
          (format t "keyboard selected wrap toggle~%")

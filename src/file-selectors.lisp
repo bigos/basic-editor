@@ -32,8 +32,8 @@
             (clean-filepath (extract-filepath current-file-pair)))
        (when (or (null model)
                  (not (modified-p model))
-                 (backend-confirm-discard
-                  *editor-backend*
+                 (%confirm-discard-modified
+                  model
                   (format nil "Discard unsaved changes and open ~A?" clean-filepath)))
          (let ((text-content (alexandria:read-file-into-string clean-filepath)))
            (when model
@@ -86,13 +86,9 @@
                (abs-path (uiop/pathname:absolute-pathname-p current-file))
                (folder (when abs-path
                          (format nil "~A" (uiop/pathname:pathname-directory-pathname abs-path)))))
-          (backend-present-save-dialog *editor-backend*
-                                       :title "Save me AS"
-                                       :initial-folder folder
-                                       :initial-file current-file))
-        (backend-present-save-dialog *editor-backend*
-                                     :title "Save me As"))))
-
-(defun file-open-selector ()
-  (warn "file-open-selector not yet implemented; cancelling open")
-  (cancel-open-file :cancelled))
+          (gui-window-gtk:present-file-save-dialog
+           :title "Save me AS"
+           :initial-folder folder
+           :initial-file current-file))
+        (gui-window-gtk:present-file-save-dialog
+         :title "Save me As"))))
