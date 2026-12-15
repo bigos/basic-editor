@@ -106,7 +106,7 @@
                                             ((and sel
                                                   (<= (car sel) pos)
                                                   (< pos (cdr sel)))
-                                             "cyan")
+                                             "#00FFFF")
                                             ((and (eql cur-row row)
                                                   (eql cur-col col))
                                              "red")
