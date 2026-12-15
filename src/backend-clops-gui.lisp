@@ -36,9 +36,7 @@
 
 (defmethod backend-present-about-dialog ((backend clops-gui-backend) info-plist)
   (unless (%clops-gui-testing-p backend)
-    (let ((win (or (window backend) *basic-editor-window*)))
-      (when win
-        (apply #'gui-window:show-about-dialog win info-plist))))
+    (gui-window-gtk:present-about-dialog info-plist))
   nil)
 
 (defmethod backend-confirm-discard ((backend clops-gui-backend) prompt)
