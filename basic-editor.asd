@@ -39,7 +39,7 @@
                   (:static-file "three-lines_no_last_newline.txt")
                   (:static-file "three_lines.txt")))
                (:file "packages")
-               (:file "basic-editor-tests"))
+               (:file "basic-editor-headless-tests"))
   :perform (test-op (op c)
             (unless (uiop:symbol-call :basic-editor-test '#:run-suite)
               (error "basic-editor tests failed"))))
