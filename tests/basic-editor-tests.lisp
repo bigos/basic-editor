@@ -881,8 +881,6 @@
     (is (null (be::valid-cursor-position model 0 2)))
     (is (null (be::valid-cursor-position model 1 0)))))
 
-(in-suite basic-editor-cursor-validation)
-
 (test valid-cursor-position-checks-target-row-length-and-types
   "valid-cursor-position checks column against target row and rejects non-integers."
   (with-fixture prepare-text-no-window ((format nil "abcdef~%xy~%"))
