@@ -19,48 +19,42 @@
           (gui-drawing:expand-damage-rect rect pad)
           (gui-drawing:normalize-damage-rect rect)))))
 
-(defun %note-editor-motion-damage (lisp-window model prev-mouse-pos new-mouse-pos)
-  "Queue damage around previous and new pointer overlay positions when visible.
-Returns non-nil if at least one damage rect was queued."
+(defun %collect-motion-damage-rects (model prev-mouse-pos new-mouse-pos)
+  "Return a list of damage rect plists around previous and new pointer positions."
   (declare (ignore model))
-  (let ((queued-p nil))
-    (flet ((note-pos (pos)
+  (let ((rects '()))
+    (flet ((push-pos (pos)
              (when (and pos (car pos) (cdr pos))
-               (let* ((mx (car pos))
-                      (my (cdr pos))
-                      ;; Matches render-mouse polygon span (+50 x, +50 y, +6..+15 offsets)
-                      (rect (list :x (- mx 4)
-                                  :y (- my 4)
-                                  :w 74
-                                  :h 74)))
-                 (gui-window:note-damage lisp-window rect)
-                 (setf queued-p t)))))
-      (note-pos prev-mouse-pos)
-      (note-pos new-mouse-pos))
-    queued-p))
+               (let ((mx (car pos))
+                     (my (cdr pos)))
+                 ;; Matches render-mouse polygon span (+50 x, +50 y, +6..+15 offsets)
+                 (push (list :x (- mx 4)
+                             :y (- my 4)
+                             :w 74
+                             :h 74)
+                       rects)))))
+      (push-pos prev-mouse-pos)
+      (push-pos new-mouse-pos))
+    (nreverse rects)))
 
-(defun %note-editor-target-damage (lisp-window model char-child)
-  "Queue targeted damage for CHAR-CHILD and status/viewport area if available.
-Returns non-nil if at least one damage rect was queued."
-  (let ((char-rect (%box-damage-rect char-child 4))
-        (container (and model (the-container model)))
-        (queued-p nil))
+(defun %collect-target-damage-rects (model char-child)
+  "Return targeted damage rect plists for CHAR-CHILD and status/viewport area."
+  (let ((rects '())
+        (char-rect (%box-damage-rect char-child 4))
+        (container (and model (the-container model))))
     (when char-rect
-      (gui-window:note-damage lisp-window char-rect)
-      (setf queued-p t))
+      (push char-rect rects))
     (when (and container
                (boxes:coordinates-absolute container)
                (boxes:width container)
                (boxes:height container))
       ;; Include status line band above viewport (y ~ 50..80 in draw-window)
-      (gui-window:note-damage
-       lisp-window
-       (list :x (boxes:x (boxes:coordinates-absolute container))
-             :y 48
-             :w (boxes:width container)
-             :h 36))
-      (setf queued-p t))
-    queued-p))
+      (push (list :x (boxes:x (boxes:coordinates-absolute container))
+                  :y 48
+                  :w (boxes:width container)
+                  :h 36)
+            rects))
+    (nreverse rects)))
 
 (defun %find-character-under-mouse (model)
   (let ((container (the-container model)))
@@ -79,8 +73,8 @@ Returns non-nil if at least one damage rect was queued."
     (cond
       ((equalp action "new")
        (format t "menu selected new~%")
-       (new-file model)
-       (backend-request-redraw *editor-backend* lisp-window :full-p t))
+       (when (new-file model)
+         (backend-request-redraw *editor-backend* lisp-window :full-p t)))
       ((equalp action "open")
        (format t "menu selected open~%")
        (backend-present-open-dialog *editor-backend*))
@@ -89,15 +83,15 @@ Returns non-nil if at least one damage rect was queued."
        (file-save-selector))
       ((equalp action "cut")
        (format t "menu selected cut~%")
-       (cut-selection model)
-       (backend-request-redraw *editor-backend* lisp-window :full-p t))
+       (when (cut-selection model)
+         (backend-request-redraw *editor-backend* lisp-window :full-p t)))
       ((equalp action "copy")
        (format t "menu selected copy~%")
        (copy-selection model))
       ((equalp action "paste")
        (format t "menu selected paste~%")
-       (paste-from-clipboard model)
-       (backend-request-redraw *editor-backend* lisp-window :full-p t))
+       (when (paste-from-clipboard model)
+         (backend-request-redraw *editor-backend* lisp-window :full-p t)))
       ((equalp action "quit")
        (format t "menu selected quit~%")
        (backend-quit *editor-backend*))
@@ -122,19 +116,20 @@ Returns non-nil if at least one damage rect was queued."
 
 (defmethod process-event ((lisp-window basic-editor-window) event &rest args)
   (let ((model *basic-editor-model*)
-        (redraw-mode nil))
+        (redraw-mode nil)
+        (damage-rects '()))
     (case event
       (:timeout
        nil)
       (:motion
        (destructuring-bind ((x y)) args
-         (let ((prev-pos (and model (mouse-position model)))
-               (queued-p nil))
+         (let ((prev-pos (and model (mouse-position model))))
            (when model
              (setf (mouse-position model) (cons x y)))
            (gui-app:mouse-motion-enter lisp-window x y)
-           (when (%note-editor-motion-damage lisp-window model prev-pos (cons x y))
-             (setf queued-p t))
+           (setf damage-rects
+                 (nconc damage-rects
+                        (%collect-motion-damage-rects model prev-pos (cons x y))))
            (when (and model
                       gui-app:*lisp-app*
                       (member 1 (gui-app:mouse-buttons gui-app:*lisp-app*))
@@ -144,9 +139,10 @@ Returns non-nil if at least one damage rect was queued."
                  (move-cursor-to model
                                  (row char-child-found)
                                  (col char-child-found))
-                 (when (%note-editor-target-damage lisp-window model char-child-found)
-                   (setf queued-p t)))))
-           (when queued-p
+                 (setf damage-rects
+                       (nconc damage-rects
+                              (%collect-target-damage-rects model char-child-found))))))
+           (when damage-rects
              (setf redraw-mode :partial)))))
       (:motion-enter
        (destructuring-bind ((x y)) args
@@ -154,12 +150,14 @@ Returns non-nil if at least one damage rect was queued."
            (when model
              (setf (mouse-position model) (cons x y)))
            (gui-app:mouse-motion-enter lisp-window x y)
-           (when (%note-editor-motion-damage lisp-window model prev-pos (cons x y))
+           (setf damage-rects (%collect-motion-damage-rects model prev-pos (cons x y)))
+           (when damage-rects
              (setf redraw-mode :partial)))))
       (:motion-leave
        (let ((prev-pos (and model (mouse-position model))))
          (gui-app:mouse-motion-leave)
-         (when (%note-editor-motion-damage lisp-window model prev-pos nil)
+         (setf damage-rects (%collect-motion-damage-rects model prev-pos nil))
+         (when damage-rects
            (setf redraw-mode :partial))))
       (:focus-enter
        nil)
@@ -182,7 +180,8 @@ Returns non-nil if at least one damage rect was queued."
                              (col char-child-found))
              (when (eql button 1)
                (ensure-selection-anchor model))
-             (when (%note-editor-target-damage lisp-window model char-child-found)
+             (setf damage-rects (%collect-target-damage-rects model char-child-found))
+             (when damage-rects
                (setf redraw-mode :partial))))))
       (:released
        (destructuring-bind ((button x y)) args
@@ -229,4 +228,6 @@ Returns non-nil if at least one damage rect was queued."
       (backend-request-redraw *editor-backend*
                               lisp-window
                               :full-p (eq redraw-mode :full)
+                              :damage-rects (when (eq redraw-mode :partial)
+                                              damage-rects)
                               :log (format nil "EVENT_~A" event)))))
