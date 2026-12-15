@@ -32,4 +32,18 @@
    cancel-open-file
    save-file
    cancel-save-file
+   *editor-backend*
+   editor-backend
+   headless-backend
+   clops-gui-backend
+   start-clops-gui-editor
+   backend-set-clipboard
+   backend-read-clipboard
+   backend-present-open-dialog
+   backend-present-save-dialog
+   backend-present-about-dialog
+   backend-confirm-discard
+   backend-request-redraw
+   backend-focus-editor
+   backend-quit
    ))

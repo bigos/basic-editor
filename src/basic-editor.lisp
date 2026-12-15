@@ -94,21 +94,10 @@
     t)
   "Function of one argument (PROMPT) returning non-nil to discard unsaved changes.")
 
-(defun %call-gtk-confirm-dialog (prompt)
-  (let* ((pkg (find-package :gui-window-gtk))
-         (sym (and pkg (find-symbol "CONFIRM-DIALOG" pkg))))
-    (when (and sym (fboundp sym))
-      (funcall (symbol-function sym)
-               :title "Unsaved Changes"
-               :message prompt))))
-
 (defun %confirm-discard-modified (model prompt)
   (if (or (null model) (not (modified-p model)))
       t
-      (if (eq *environment* :testing)
-          (funcall *confirm-discard-modified-fn* prompt)
-          (or (%call-gtk-confirm-dialog prompt)
-              (funcall *confirm-discard-modified-fn* prompt)))))
+      (backend-confirm-discard *editor-backend* prompt)))
 
 (defmethod initialize-instance :after ((model basic-editor-model) &key)
   (new-file model :force t)
@@ -128,20 +117,12 @@
           (redo-stack model) nil)
     t))
 
-(defun %call-app-quit ()
-  "Close every GTK window and quit the application. No-op outside GTK or in testing."
-  (unless (eq *environment* :testing)
-    (let* ((pkg (find-package :gui-window-gtk))
-           (sym (and pkg (find-symbol "CLOSE-ALL-WINDOWS-AND-QUIT" pkg))))
-      (when (and sym (fboundp sym))
-        (funcall (symbol-function sym))))))
-
 (defun request-quit (&optional (model *basic-editor-model*) &key (force nil))
   (when (or force
             (%confirm-discard-modified
              model
              "Discard unsaved changes and quit?"))
-    (%call-app-quit)
+    (backend-quit *editor-backend*)
     t))
 
 (defun %status-filename (model)
@@ -327,34 +308,7 @@ is included in its last visual row's END). Empty text yields one empty row."
         :logo-icon-name "applications-development"))
 
 (defun main (&key (testing nil) (background t))
-  (setf
-   gui-app:*client*
-   (make-instance 'gui-app:client
-                  :process-event 'basic-editor:process-event
-                  :draw          'basic-editor:draw-window
-                  :menu-bar      'basic-editor:menu-bar
-                  :open-file     'basic-editor:open-file
-                  :cancel-open   'basic-editor:cancel-open-file
-                  :save-file     'basic-editor:save-file
-                  :cancel-save   'basic-editor:cancel-save-file)
-   gui-window-gtk:*initial-window-width* 600
-   gui-window-gtk:*initial-window-height* 400
-   gui-window-gtk:*initial-title* "Basic-Editor"
-   *basic-editor-model* (make-instance 'basic-editor-model)
-   boxes:*model* *basic-editor-model*)
-
-  (if testing
-      (let ((experimental-window (make-instance 'basic-editor-window)))
-        (setf *environment* :testing)
-        (setf (gui-window:gir-window experimental-window) :testing)
-        (setf gui-app:*lisp-app* (gui-app:make-lisp-app nil))
-        (gui-window-gtk:window-creation-from-simulation :testing experimental-window)
-        experimental-window)
-      (progn
-        (setf *environment* :development)
-        (if background
-            (gui-window-gtk:window-main-async (make-instance 'basic-editor-window))
-            (gui-window-gtk:window-main (make-instance 'basic-editor-window))))))
+  (start-clops-gui-editor :testing testing :background background))
 
 (-> experiment () null)
 (defun experiment ()
@@ -452,14 +406,15 @@ insertion with a single undo snapshot and a single text-structure reload."
 
 (defun paste-from-clipboard (&optional (model *basic-editor-model*))
   (when (and model (cursor model))
-    (gui-window-gtk:clipboard-read-text
+    (backend-read-clipboard
+     *editor-backend*
      (lambda (txt)
        (when (and txt (plusp (length txt)))
          (insert-string-at-cursor model txt))))))
 
 (defun copy-text-to-clipboard (str)
   (when (stringp str)
-    (gui-window-gtk:clipboard-set-text str)))
+    (backend-set-clipboard *editor-backend* str)))
 
 (defmethod delete-range ((model basic-editor-model) start end)
   (when (and model (cursor model))
@@ -470,99 +425,4 @@ insertion with a single undo snapshot and a single text-structure reload."
       (when (< s e)
         (let ((removed (subseq text s e)))
           (%push-undo-snapshot model)
-          (setf (text model) (sy:rope (concatenate 'string
-                                                   (subseq text 0 s)
-                                                   (subseq text e)))
-                (modified-p model) t)
-          (reload-text-structure model)
-          (move-cursor-to-position model s)
-          (%clamp-selection-anchor model (%text-length (text model)))
-          removed)))))
-
-(defun cut-text-to-clipboard (str &optional (model *basic-editor-model*) start end)
-  (when (stringp str)
-    (gui-window-gtk:clipboard-set-text str)
-    (when (and model start end)
-      (delete-range model start end))
-    str))
-
-(defun selected-text-and-range (model start end)
-  (when (and model start end)
-    (let* ((text (%text->string (text model)))
-           (len (length text))
-           (s (max 0 (min start end len)))
-           (e (max start end)))
-      (setf e (max s (min e len)))
-      (when (< s e)
-        (values (subseq text s e) s e)))))
-
-(defun select-all (&optional (model *basic-editor-model*))
-  (when (and model (cursor model))
-    (let ((len (%text-length (text model))))
-      (if (plusp len)
-          (progn
-            (setf (selection-anchor model) 0)
-            (move-cursor-to-position model len))
-          (clear-selection model)))))
-
-(defun clear-selection (model)
-  (when model
-    (setf (selection-anchor model) nil)))
-
-(defun ensure-selection-anchor (model)
-  (when (and model
-             (null (selection-anchor model))
-             (cursor model))
-    (setf (selection-anchor model)
-          (or (text-position (cursor model)) 0))))
-
-(defun selection-range (model)
-  (when (and model
-             (selection-anchor model)
-             (cursor model)
-             (text-position (cursor model)))
-    (let* ((a (selection-anchor model))
-           (b (text-position (cursor model)))
-           (start (min a b))
-           (end (max a b)))
-      (when (< start end)
-        (cons start end)))))
-
-(defun copy-selection (&optional (model *basic-editor-model*))
-  (let ((range (selection-range model)))
-    (when range
-      (multiple-value-bind (str s e)
-          (selected-text-and-range model (car range) (cdr range))
-        (declare (ignore s e))
-        (when str
-          (copy-text-to-clipboard str))))))
-
-(defun cut-selection (&optional (model *basic-editor-model*))
-  (let ((range (selection-range model)))
-    (when range
-      (multiple-value-bind (str s e)
-          (selected-text-and-range model (car range) (cdr range))
-        (when str
-          (cut-text-to-clipboard str model s e)
-          (clear-selection model))))))
-
-(defmethod delete-character-at-cursor ((model basic-editor-model))
-  (when (and model (cursor model))
-    (let ((sel (selection-range model)))
-      (if sel
-          (progn
-            (delete-range model (car sel) (cdr sel))
-            (clear-selection model))
-          (let* ((cur-pos (text-position (cursor model)))
-                 (text (%text->string (text model))))
-            (when (and (not (string= text ""))
-                       cur-pos
-                       (>= cur-pos 0)
-                       (< cur-pos (length text)))
-              (%push-undo-snapshot model)
-              (setf (text model) (sy:rope (concatenate 'string
-                                                       (subseq text 0 cur-pos)
-                                                       (subseq text (1+ cur-pos))))
-                    (modified-p model) t)
-              (reload-text-structure model)
-              (move-cursor-to-position model cur-pos)))))))
+          (setf

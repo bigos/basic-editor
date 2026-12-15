@@ -19,18 +19,6 @@
           (gui-drawing:expand-damage-rect rect pad)
           (gui-drawing:normalize-damage-rect rect)))))
 
-(defun %note-editor-full-damage (lisp-window model)
-  "Queue full-window damage for LISP-WINDOW using known window or model dimensions."
-  (let* ((w (or (boxes:width lisp-window)
-                (car (gui-window:dimensions lisp-window))
-                (and model (world model) (boxes:width (world model)))
-                600))
-         (h (or (boxes:height lisp-window)
-                (cdr (gui-window:dimensions lisp-window))
-                (and model (world model) (boxes:height (world model)))
-                400)))
-    (gui-window:note-full-damage lisp-window w h)))
-
 (defun %note-editor-motion-damage (lisp-window model prev-mouse-pos new-mouse-pos)
   "Queue damage around previous and new pointer overlay positions when visible."
   (declare (ignore model))
@@ -83,34 +71,33 @@
       ((equalp action "new")
        (format t "menu selected new~%")
        (new-file model)
-       (%note-editor-full-damage lisp-window model))
+       (backend-request-redraw *editor-backend* lisp-window :full-p t))
       ((equalp action "open")
        (format t "menu selected open~%")
-       (gui-window-gtk:present-file-open-dialog))
+       (backend-present-open-dialog *editor-backend*))
       ((equalp action "save-as")
        (format t "menu selected save-as~%")
        (file-save-selector))
       ((equalp action "cut")
        (format t "menu selected cut~%")
        (cut-selection model)
-       (%note-editor-full-damage lisp-window model))
+       (backend-request-redraw *editor-backend* lisp-window :full-p t))
       ((equalp action "copy")
        (format t "menu selected copy~%")
        (copy-selection model))
       ((equalp action "paste")
        (format t "menu selected paste~%")
        (paste-from-clipboard model)
-       (%note-editor-full-damage lisp-window model))
+       (backend-request-redraw *editor-backend* lisp-window :full-p t))
       ((equalp action "quit")
        (format t "menu selected quit~%")
-       (gui-window-gtk:close-all-windows-and-quit))
+       (backend-quit *editor-backend*))
       ((equalp action "about")
        (format t "menu selected about~%")
-       (gui-window-gtk:present-about-dialog (about-dialog)))
+       (backend-present-about-dialog *editor-backend* (about-dialog)))
       (t
        (format t "unhandled menu action ~S~%" action)))
-    (unless (eq *environment* :testing)
-      (gui-window:steal-focus lisp-window))))
+    (backend-focus-editor *editor-backend* lisp-window)))
 
 (defun %compute-wrap-column (model container-width char-width)
   (if (and container-width
@@ -125,7 +112,8 @@
       80))
 
 (defmethod process-event ((lisp-window basic-editor-window) event &rest args)
-  (let ((model *basic-editor-model*))
+  (let ((model *basic-editor-model*)
+        (redraw-mode nil))
     (case event
       (:timeout
        nil)
@@ -145,18 +133,21 @@
                  (move-cursor-to model
                                  (row char-child-found)
                                  (col char-child-found))
-                 (%note-editor-target-damage lisp-window model char-child-found)))))))
+                 (%note-editor-target-damage lisp-window model char-child-found))))
+           (setf redraw-mode :partial))))
       (:motion-enter
        (destructuring-bind ((x y)) args
          (let ((prev-pos (and model (mouse-position model))))
            (when model
              (setf (mouse-position model) (cons x y)))
            (gui-app:mouse-motion-enter lisp-window x y)
-           (%note-editor-motion-damage lisp-window model prev-pos (cons x y)))))
+           (%note-editor-motion-damage lisp-window model prev-pos (cons x y))
+           (setf redraw-mode :partial))))
       (:motion-leave
        (let ((prev-pos (and model (mouse-position model))))
          (gui-app:mouse-motion-leave)
-         (%note-editor-motion-damage lisp-window model prev-pos nil)))
+         (%note-editor-motion-damage lisp-window model prev-pos nil)
+         (setf redraw-mode :partial)))
       (:focus-enter
        nil)
       (:focus-leave
@@ -178,7 +169,8 @@
                              (col char-child-found))
              (when (eql button 1)
                (ensure-selection-anchor model))
-             (%note-editor-target-damage lisp-window model char-child-found)))))
+             (%note-editor-target-damage lisp-window model char-child-found)))
+         (setf redraw-mode :partial)))
       (:released
        (destructuring-bind ((button x y)) args
          (gui-app:mouse-button-released button)
@@ -207,20 +199,21 @@
                (setf (wrap-at-column model)
                      (%compute-wrap-column model container-width bwidth))
                (reload-text-structure model))))
-         (%note-editor-full-damage lisp-window model)))
+         (setf redraw-mode :full)))
       (:key-pressed
        (destructuring-bind ((entered key-name key-code mods)) args
          (handle-key-pressed entered key-name key-code mods lisp-window)
-         (%note-editor-full-damage lisp-window model)
-         (unless (eq *environment* :testing)
-           (gui-window:steal-focus lisp-window))))
+         (backend-focus-editor *editor-backend* lisp-window)
+         (setf redraw-mode :full)))
       (:menu-simple
        (destructuring-bind ((action)) args
          (%handle-menu-simple lisp-window action)))
       (otherwise
        (unless (eq event :key-released)
-         (warn "not handled event ~S ~S" event args)))))
+         (warn "not handled event ~S ~S" event args))))
 
-  (unless (eq *environment* :testing)
-    (when (gui-window:has-pending-damage-p lisp-window)
-      (gui-window:flush-damage lisp-window (format nil "EVENT_~A" event)))))
+    (when redraw-mode
+      (backend-request-redraw *editor-backend*
+                              lisp-window
+                              :full-p (eq redraw-mode :full)
+                              :log (format nil "EVENT_~A" event)))))
