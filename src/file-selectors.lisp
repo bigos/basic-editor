@@ -92,3 +92,7 @@
                                        :initial-file current-file))
         (backend-present-save-dialog *editor-backend*
                                      :title "Save me As"))))
+
+(defun file-open-selector ()
+  (warn "file-open-selector not yet implemented; cancelling open")
+  (cancel-open-file :cancelled))
