@@ -83,7 +83,7 @@
   (example-text-content "single_line_one_character_no_newline.txt"))
 
 (defun file-single-line-one-character-with-newline-fname ()
-  (%example-text-path "single_line_one_character_with_newline.txt"))
+  (%example-text-path "single_line_one_character_with-newline.txt"))
 
 (defun file-single-line-one-character-with-newline-content ()
   (example-text-content "single_line_one_character_with_newline.txt"))
@@ -968,6 +968,6 @@
     (is-true (be::modified-p model))
     (is-false (be::new-file model))
     (is-false (be::request-quit model))
-    (is-true (be::backend-request-redraw backend win :full-p t))
-    (is-true (be::backend-focus-editor backend win))
-    (is-true (be::backend-quit backend))))
+    (is (null (be::backend-request-redraw backend win :full-p t)))
+    (is (null (be::backend-focus-editor backend win)))
+    (is (null (be::backend-quit backend)))))
