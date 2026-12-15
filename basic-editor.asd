@@ -21,7 +21,8 @@
                (:file "events")
                (:file "key-handling")
                (:file "basic-editor")
-               (:file "backend-clops-gui"))
+               (:file "backend-clops-gui")
+               (:file "backend-custom"))
   :in-order-to ((test-op (test-op "basic-editor/tests")))
   :description "Basic editor for clops-gui")
 

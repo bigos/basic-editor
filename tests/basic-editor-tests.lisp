@@ -139,6 +139,10 @@
   :description "Suite for testing Enter"
   :in basic-editor-text)
 
+(def-suite basic-editor-backend
+  :description "Suite for GUI backend protocol and adapters"
+  :in basic-editor-suite)
+
 (in-suite equality)
 
 (test test-equality
@@ -914,3 +918,56 @@
       (dotimes (_ (+ max-col 10))
         (process-event experimental-window :key-pressed '("f" "f" 41 (:ctrl))))
       (is (<= (be::first-column (be::view-port model)) text-max-col)))))
+
+(in-suite basic-editor-backend)
+
+(test headless-backend-clipboard-and-redraw-log
+  "HEADLESS-BACKEND stores clipboard text and logs redraw requests without GTK."
+  (let* ((be (make-instance 'be:headless-backend))
+         (be:*editor-backend* be)
+         (read-back nil))
+    (is (string= "hello" (be:copy-text-to-clipboard "hello")))
+    (be:paste-from-clipboard (make-instance 'be:basic-editor-model))
+    (be:backend-read-clipboard be (lambda (txt) (setf read-back txt)))
+    (is (string= "hello" read-back))
+    (be:backend-request-redraw be :win-1 :full-p t :log "full")
+    (be:backend-request-redraw be :win-1 :full-p nil :damage-rects '((:x 1 :y 2 :w 3 :h 4)))
+    (is (= 2 (length (be::redraw-log be))))
+    (is-true (be:backend-confirm-discard be "Discard?"))
+    (is (null (be:backend-quit be)))))
+
+(test custom-backend-start-and-discard-hook
+  "CUSTOM-BACKEND initializes model/backend and delegates discard confirmation."
+  (let ((prompt-seen nil)
+        (be::*confirm-discard-modified-fn*
+          (lambda (prompt)
+            (setf prompt-seen prompt)
+            nil)))
+    (multiple-value-bind (model backend)
+        (be:start-custom-editor :window :custom-win)
+      (is (typep model 'be:basic-editor-model))
+      (is (typep backend 'be:custom-backend))
+      (is (eq model be:*basic-editor-model*))
+      (is (eq backend be:*editor-backend*))
+      (is (eq :custom-win (be::window backend)))
+      (is-false (be:backend-confirm-discard backend "Discard changes?"))
+      (is (string= "Discard changes?" prompt-seen)))))
+
+(test clops-gui-backend-testing-mode-safeguards
+  "CLOPS-GUI-BACKEND in testing mode respects *confirm-discard-modified-fn* and avoids GTK calls."
+  (let* ((win (main :testing t))
+         (model be:*basic-editor-model*)
+         (backend be:*editor-backend*)
+         (be::*confirm-discard-modified-fn*
+           (lambda (prompt)
+             (declare (ignore prompt))
+             nil)))
+    (is (typep backend 'be:clops-gui-backend))
+    (is (eq win (be::window backend)))
+    (process-event win :key-pressed (list "x" "x" 120 nil))
+    (is-true (be::modified-p model))
+    (is-false (be::new-file model))
+    (is-false (be::request-quit model))
+    (is-true (be::backend-request-redraw backend win :full-p t))
+    (is-true (be::backend-focus-editor backend win))
+    (is-true (be::backend-quit backend))))
