@@ -13,14 +13,14 @@
 
 (defmethod backend-set-clipboard ((backend clops-gui-backend) text)
   (unless (%clops-gui-testing-p backend)
-    (gui-window:copy-to-clipboard text))
+    (gui-window-gtk:clipboard-set-text text))
   text)
 
 (defmethod backend-read-clipboard ((backend clops-gui-backend) on-text)
   (if (%clops-gui-testing-p backend)
       (when on-text
         (funcall on-text ""))
-      (gui-window:read-clipboard-text on-text)))
+      (gui-window-gtk:clipboard-read-text on-text)))
 
 (defmethod backend-present-open-dialog ((backend clops-gui-backend) &key title initial-folder)
   (declare (ignore title initial-folder))
