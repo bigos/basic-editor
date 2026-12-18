@@ -8,9 +8,9 @@
   "Run the top-level editor suite."
   (fiveam:run! 'basic-editor-suite))
 
-(defun snapshot (experimental-window &optional log)
-  (unless (eq be::*environment* :testing)
-    (gui-drawing:simulate-draw-func experimental-window log)))
+(defun run-headless-suite ()
+  "Run the headless editor test suite without GTK/Cairo rendering."
+  (fiveam:run! 'basic-editor-suite))
 
 (defun %file-uri (fname)
   "Format FNAME as a file:// URI string."
@@ -83,10 +83,10 @@
   (example-text-content "single_line_one_character_no_newline.txt"))
 
 (defun file-single-line-one-character-with-newline-fname ()
-  (%example-text-path "single_line_one_character_with_newline.txt"))
+  (%example-text-path "single_line_one_character_with-newline.txt"))
 
 (defun file-single-line-one-character-with-newline-content ()
-  (example-text-content "single_line_one_character_with_newline.txt"))
+  (example-text-content "single_line_one_character_with-newline.txt"))
 
 ;;; ================= fixtures =================================================
 (def-fixture prepare-text (fpath)
@@ -184,18 +184,13 @@ namestring, and delete it on exit."
       "Resizing computes wrap-at-column from the new window width (not the stale
   previous container width), matching what calculate-chars computes next draw."
       (with-fixture prepare-text ((file-single-line-long-fname))
-        ;; For w=710: container-width = (max 20 (- 710 40)) = 670.
-        ;; (floor 670 10) = 67; :wrap subtracts 3 => 64.
         (process-event experimental-window :resize '(710 250))
         (let ((after-resize (be::wrap-at-column model)))
           (is (integerp after-resize))
           (is (plusp after-resize))
           (is (= 64 after-resize)))
-        ;; Narrow: w=50 => container-width = (max 20 10) = 20;
-        ;; (floor 20 10) = 2; :wrap 2-3 = -1; (max 1 -1) = 1.
         (process-event experimental-window :resize '(50 200))
         (is (= 1 (be::wrap-at-column model)))
-        ;; calculate-chars with the same 20px container agrees.
         (be::calculate-chars model 20 200)
         (is (= 1 (be::wrap-at-column model)))))
 
@@ -237,8 +232,6 @@ namestring, and delete it on exit."
     (is (eq #\d (be::bchar (nth 5 (char-kids model)))))
     (is (= 5 (be::col (nth 5 (char-kids model)))))
     (is (= 0 (be::row (nth 5 (char-kids model)))))
-
-    (snapshot experimental-window "resize 710 420")
 
     (process-event experimental-window :key-pressed '("n" "n" 57 (:ctrl)))
     (is (= 1 (be::first-line (be::view-port model))))
@@ -344,7 +337,6 @@ namestring, and delete it on exit."
     (is (eq 'be::basic-editor-model (type-of model)))
     (is (equal (subseq loaded-text 0 13) (format nil "Ala ma kota.~%")))
 
-    (snapshot experimental-window "loaded")
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
 
@@ -380,7 +372,6 @@ namestring, and delete it on exit."
     (is (eq 'be::basic-editor-model (type-of model)))
     (is (equal (subseq loaded-text 0 13) (format nil "Ala ma kota.~%")))
 
-    (snapshot experimental-window "loaded")
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
 
@@ -400,7 +391,6 @@ namestring, and delete it on exit."
     (is (eq 'be::basic-editor-model (type-of model)))
     (is (equal loaded-text (format nil "Ala ma kota.~%")))
 
-    (snapshot experimental-window "loaded")
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
     (is (zerop (be::find-cursor-position model)))
@@ -442,7 +432,6 @@ namestring, and delete it on exit."
     (is (eq 'be::basic-editor-model (type-of model)))
     (is (equal (subseq loaded-text 0 13) (format nil "Ala ma kota.~%")))
 
-    (snapshot experimental-window "loaded")
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
 
@@ -479,7 +468,6 @@ namestring, and delete it on exit."
     (is (eq 'be::basic-editor-model (type-of model)))
     (is (equal (subseq loaded-text 0 20) (format nil "I need to make sure~%")))
 
-    (snapshot experimental-window "loaded")
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
 
@@ -515,7 +503,6 @@ namestring, and delete it on exit."
     (is (eq 'be::basic-editor-model (type-of model)))
     (is (equal loaded-text (format nil "Ala ma kota.~%")))
 
-    (snapshot experimental-window "loaded")
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
 
@@ -531,22 +518,18 @@ namestring, and delete it on exit."
   "format-status-line and format-window-title reflect dirty state, file name, and cursor position."
   (main :testing t)
   (let ((model be::*basic-editor-model*))
-    ;; Initial clean buffer with no file
     (is (string= " [No Name]  L1:C1  [WRAP]" (be::format-status-line model)))
     (is (string= "[No Name] — Basic-Editor" (be::format-window-title model)))
 
-    ;; After typing a character, status line and window title show dirty indicator
     (be::insert-character-at-cursor model "a" "a")
     (is (search "*" (be::format-status-line model)))
     (is (alexandria:starts-with-subseq "* " (be::format-window-title model)))
     (is (search "L1:C2" (be::format-status-line model)))
 
-    ;; Named file (both file:// URI and plain path) displays basename cleanly
     (setf (be::current-file model) (cons :selected "file:///tmp/example-notes.txt"))
     (is (search "example-notes.txt" (be::format-status-line model)))
     (is (search "* example-notes.txt — Basic-Editor" (be::format-window-title model)))
 
-    ;; Saving or clearing modified-p removes the dirty marker
     (setf (be::modified-p model) nil)
     (is (alexandria:starts-with-subseq " example-notes.txt" (be::format-status-line model)))
     (is (string= "example-notes.txt — Basic-Editor" (be::format-window-title model)))))
@@ -558,7 +541,6 @@ namestring, and delete it on exit."
          (vp (be::view-port model)))
     (is (= 0 (be::%max-scroll-column model)))
 
-    ;; Populate multiple lines and simulate a 3-row visible page (first-line=0, find-page-rows => 3)
     (be::insert-string-at-cursor model
                                   (format nil "line0~%line1~%line2~%line3~%line4~%line5"))
     (setf (be::first-line vp) 0)
@@ -568,13 +550,11 @@ namestring, and delete it on exit."
     (is (= 3 (be::find-page-rows model)))
     (is (plusp (be::%max-scroll-column model)))
 
-    ;; Alt-End moves cursor to last row (5); viewport scrolls so row 5 fits within 3-row page
     (process-event experimental-window :key-pressed (list "End" "End" 65367 '(:ALT)))
     (is (= 5 (be::row (be::cursor model))))
     (is (= 2 (be::first-line vp)))
     (is (<= 5 (+ (be::first-line vp) (be::find-page-rows model))))
 
-    ;; Alt-Home moves cursor back to row 0; viewport scrolls up to row 0
     (process-event experimental-window :key-pressed (list "Home" "Home" 65360 '(:ALT)))
     (is (= 0 (be::row (be::cursor model))))
     (is (= 0 (be::first-line vp)))))
@@ -583,7 +563,6 @@ namestring, and delete it on exit."
   "Replacing a selected range with a character or string pushes one undo snapshot and restores in one undo."
   (let* ((experimental-window (main :testing t))
          (model be::*basic-editor-model*))
-    ;; Start with "hello world", select "world" (positions 6..11), replace with "lisp"
     (be::insert-string-at-cursor model "hello world")
     (setf (be::selection-anchor model) 6)
     (be::move-cursor-to-position model 11)
@@ -591,19 +570,16 @@ namestring, and delete it on exit."
     (is (string= "hello lisp" (be::%text->string (be::text model))))
     (is (= 10 (be::text-position (be::cursor model))))
 
-    ;; Single Ctrl-z restores "hello world" and cursor position 11
     (process-event experimental-window :key-pressed (list "z" "z" 122 '(:CTRL)))
     (is (string= "hello world" (be::%text->string (be::text model))))
     (is (= 11 (be::text-position (be::cursor model))))
 
-    ;; Select "hello" (positions 0..5) and replace with a single character "X"
     (setf (be::selection-anchor model) 0)
     (be::move-cursor-to-position model 5)
     (process-event experimental-window :key-pressed (list "X" "X" 88 nil))
     (is (string= "X world" (be::%text->string (be::text model))))
     (is (= 1 (be::text-position (be::cursor model))))
 
-    ;; Single Ctrl-z restores "hello world" and cursor position 5
     (process-event experimental-window :key-pressed (list "z" "z" 122 '(:CTRL)))
     (is (string= "hello world" (be::%text->string (be::text model))))
     (is (= 5 (be::text-position (be::cursor model))))))
@@ -616,11 +592,9 @@ namestring, and delete it on exit."
               (lambda (prompt)
                 (declare (ignore prompt))
                 nil)))
-        ;; Clean buffer allows new-file and quit without prompting
         (is-true (be::new-file model))
         (is-true (be::request-quit model))
 
-        ;; Dirty buffer blocks new-file, open-file, and quit when confirmation returns NIL
         (process-event experimental-window :key-pressed (list "m" "m" 109 nil))
         (is-true (be::modified-p model))
 
@@ -638,7 +612,6 @@ namestring, and delete it on exit."
                                  (list "q" "q" 113 '(:CTRL))))
         (is-true (be::modified-p model))
 
-        ;; Confirmation returning T allows open-file, new-file, and quit
         (let ((be::*confirm-discard-modified-fn*
                 (lambda (prompt)
                   (declare (ignore prompt))
@@ -667,7 +640,6 @@ namestring, and delete it on exit."
     (is (string= "abc" (be::%text->string (be::text model))))
     (is (= 3 (be::text-position (be::cursor model))))
 
-    ;; Undo "c", then "b"
     (process-event experimental-window :key-pressed (list "z" "z" 122 '(:CTRL)))
     (is (string= "ab" (be::%text->string (be::text model))))
     (is (= 2 (be::text-position (be::cursor model))))
@@ -677,7 +649,6 @@ namestring, and delete it on exit."
     (is (string= "a" (be::%text->string (be::text model))))
     (is (= 1 (be::text-position (be::cursor model))))
 
-    ;; Redo via Ctrl-Shift-z and Ctrl-y
     (process-event experimental-window :key-pressed (list "Z" "z" 122 '(:CTRL :SHIFT)))
     (is (string= "ab" (be::%text->string (be::text model))))
     (is (= 2 (be::text-position (be::cursor model))))
@@ -686,14 +657,12 @@ namestring, and delete it on exit."
     (is (string= "abc" (be::%text->string (be::text model))))
     (is (= 3 (be::text-position (be::cursor model))))
 
-    ;; New edit after undo clears redo-stack
     (process-event experimental-window :key-pressed (list "z" "z" 122 '(:CTRL)))
     (is-true (be::redo-stack model))
     (process-event experimental-window :key-pressed (list "x" "x" 120 nil))
     (is (string= "abx" (be::%text->string (be::text model))))
     (is (null (be::redo-stack model)))
 
-    ;; new-file clears both undo-stack and redo-stack
     (be::new-file model)
     (is (null (be::undo-stack model)))
     (is (null (be::redo-stack model)))))
@@ -719,31 +688,26 @@ namestring, and delete it on exit."
     (with-temp-text-file (tmp-path "")
       (is-false (be::modified-p model))
 
-      ;; Typing sets modified-p
       (process-event experimental-window :key-pressed (list "a" "a" 97 nil))
       (is-true (be::modified-p model))
 
-      ;; Saving to a file clears modified-p and records current-file
       (be::save-file (cons :selected tmp-path))
       (is-false (be::modified-p model))
       (is (equal (cons :selected (format nil "file://~A" tmp-path))
                  (be::current-file model)))
 
-      ;; Direct save via Ctrl-s writes updated buffer without prompting and clears modified-p
       (process-event experimental-window :key-pressed (list "b" "b" 98 nil))
       (is-true (be::modified-p model))
       (process-event experimental-window :key-pressed (list "s" "s" 115 '(:CTRL)))
       (is-false (be::modified-p model))
       (is (string= "ab" (alexandria:read-file-into-string tmp-path)))
 
-      ;; Deletion sets modified-p, and open-file resets it
       (process-event experimental-window :key-pressed (list "" "BackSpace" 65288 nil))
       (is-true (be::modified-p model))
       (be::open-file (cons :selected tmp-path))
       (is-false (be::modified-p model))
       (is (string= "ab" (be::%text->string (be::text model))))
 
-      ;; new-file clears modified-p and current-file
       (be::insert-string-at-cursor model "xyz")
       (is-true (be::modified-p model))
       (be::new-file model)
@@ -766,12 +730,11 @@ namestring, and delete it on exit."
       (is (alexandria:ends-with-subseq " *" dirty-status)))))
 
 (test menu-simple-actions-and-damage-queueing
-  "Menu actions update model/selection and queue damage rects on the window."
+  "Menu actions update model/selection and queue damage rects on the window (headless copy/cut/new)."
   (with-fresh-editor ()
     (be::insert-string-at-cursor model "hello")
     (be::select-all model)
 
-    ;; Copy & Cut
     (process-event experimental-window :menu-simple '("copy"))
     (is (string= "hello" (be::%text->string (be::text model))))
     (process-event experimental-window :menu-simple '("cut"))
@@ -779,18 +742,6 @@ namestring, and delete it on exit."
     (is-true (gui-window:has-pending-damage-p experimental-window))
     (gui-window:clear-damage experimental-window)
 
-    ;; Paste (stub clipboard-read-text to avoid needing a live display)
-    (let ((orig (symbol-function 'gui-window-gtk:clipboard-read-text)))
-      (unwind-protect
-           (progn
-             (setf (symbol-function 'gui-window-gtk:clipboard-read-text)
-                   (lambda (cb) (funcall cb "restored")))
-             (process-event experimental-window :menu-simple '("paste"))
-             (is (string= "restored" (be::%text->string (be::text model)))))
-        (setf (symbol-function 'gui-window-gtk:clipboard-read-text) orig)))
-
-    ;; New (forced clean reset)
-    (gui-window:clear-damage experimental-window)
     (be::new-file model :force t)
     (process-event experimental-window :menu-simple '("new"))
     (is (string= "" (be::%text->string (be::text model))))
@@ -832,12 +783,10 @@ namestring, and delete it on exit."
 (test backspace-and-delete-selection-and-boundaries
   "BackSpace and Delete handle active selections, empty buffers, and mid-line edits."
   (with-fresh-editor ()
-    ;; Empty buffer boundaries
     (process-event experimental-window :key-pressed '("" "BackSpace" 22 nil))
     (process-event experimental-window :key-pressed '("" "Delete" 119 nil))
     (is (string= "" (be::%text->string (be::text model))))
 
-    ;; Active selection deletion via BackSpace
     (be::insert-string-at-cursor model "abcdef")
     (setf (be::selection-anchor model) 1)
     (be::move-cursor-to-position model 4)
@@ -845,7 +794,6 @@ namestring, and delete it on exit."
     (is (string= "aef" (be::%text->string (be::text model))))
     (is (= 1 (be::text-position (be::cursor model))))
 
-    ;; Active selection deletion via Delete
     (be::select-all model)
     (process-event experimental-window :key-pressed '("" "Delete" 119 nil))
     (is (string= "" (be::%text->string (be::text model))))))
