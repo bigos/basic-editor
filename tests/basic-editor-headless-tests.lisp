@@ -871,6 +871,9 @@ collapsing the selection when the anchor is already at position 0."
       "three-line file without a trailing newline supports Down, End, and Home"
       (with-fixture prepare-text ((file-three-lines-no-last-newline-fname))
         (is (plusp (length loaded-text)))
+        ;; editing the file to have no newline can be problematic, so it ends
+        ;; with A because it was easy to replace Newline with A
+        (is (char= #\A (char loaded-text            (1- (length loaded-text)))))
         (is (not (char= #\Newline (char loaded-text (1- (length loaded-text))))))
         (is (zerop (be::row (be::cursor model))))
         (is (zerop (be::col (be::cursor model))))
