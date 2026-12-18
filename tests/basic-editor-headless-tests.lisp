@@ -103,6 +103,35 @@
     (be::reload-text-structure model)
     (&body)))
 
+(defmacro with-fresh-editor ((&key (width 710) (height 420)) &body body)
+  "Run BODY with isolated GUI/editor globals and a fresh simulated editor window."
+  (let ((win-sym (gensym "WIN")))
+    `(let ((gui-app:*lisp-app* nil)
+           (gui-app:*client* nil)
+           (gui-drawing:*last-damage-rects* nil)
+           (be::*basic-editor-model* nil)
+           (be::*environment* nil))
+       (let ((,win-sym (main :testing t)))
+         (process-event ,win-sym :resize (list ,width ,height))
+         (let ((experimental-window ,win-sym)
+               (model be::*basic-editor-model*))
+           (declare (ignorable experimental-window model))
+           ,@body)))))
+
+(defmacro with-temp-text-file ((path-var initial-content) &body body)
+  "Create a unique temporary file under UIOP's temp dir, bind PATH-VAR to its
+namestring, and delete it on exit."
+  `(uiop:with-temporary-file (:pathname ,path-var
+                              :prefix "basic-editor-test-"
+                              :suffix ".txt"
+                              :keep nil)
+     (alexandria:write-string-into-file ,initial-content
+                                        ,path-var
+                                        :if-exists :supersede
+                                        :if-does-not-exist :create)
+     (let ((,path-var (uiop:native-namestring ,path-var)))
+       ,@body)))
+
 ;;; ============= suites ================================================
 (def-suite basic-editor-suite
   :description "Suite to hold other suites and tests")
@@ -550,8 +579,6 @@
     (is (= 0 (be::row (be::cursor model))))
     (is (= 0 (be::first-line vp)))))
 
-(in-suite basic-editor-text)
-
 (test selection-replacement-undoes-in-single-step
   "Replacing a selected range with a character or string pushes one undo snapshot and restores in one undo."
   (let* ((experimental-window (main :testing t))
@@ -583,63 +610,52 @@
 
 (test dirty-state-safeguards-guard-new-open-and-quit
   "Modified buffers prompt before discarding changes on new-file, open-file, and quit."
-  (let* ((experimental-window (main :testing t))
-         (model be::*basic-editor-model*)
-         (tmp-path (format nil "/tmp/basic-editor-guard-test-~A.txt"
-                           (get-universal-time)))
-         (be::*confirm-discard-modified-fn*
-           (lambda (prompt)
-             (declare (ignore prompt))
-             nil)))
-    (unwind-protect
-         (progn
-           (alexandria:write-string-into-file "disk-content"
-                                              tmp-path
-                                              :if-exists :supersede
-                                              :if-does-not-exist :create)
+  (with-fresh-editor (:width 710 :height 250)
+    (with-temp-text-file (tmp-path "disk-content")
+      (let ((be::*confirm-discard-modified-fn*
+              (lambda (prompt)
+                (declare (ignore prompt))
+                nil)))
+        ;; Clean buffer allows new-file and quit without prompting
+        (is-true (be::new-file model))
+        (is-true (be::request-quit model))
 
-           ;; Clean buffer allows new-file and quit without prompting
-           (is-true (be::new-file model))
-           (is-true (be::request-quit model))
+        ;; Dirty buffer blocks new-file, open-file, and quit when confirmation returns NIL
+        (process-event experimental-window :key-pressed (list "m" "m" 109 nil))
+        (is-true (be::modified-p model))
 
-           ;; Dirty buffer blocks new-file, open-file, and quit when confirmation returns NIL
-           (process-event experimental-window :key-pressed (list "m" "m" 109 nil))
-           (is-true (be::modified-p model))
+        (is-false (be::new-file model))
+        (is (string= "m" (be::%text->string (be::text model))))
+        (is-true (be::modified-p model))
 
-           (is-false (be::new-file model))
-           (is (string= "m" (be::%text->string (be::text model))))
-           (is-true (be::modified-p model))
+        (is-false (be::open-file (cons :selected tmp-path)))
+        (is (string= "m" (be::%text->string (be::text model))))
+        (is-true (be::modified-p model))
 
-           (is-false (be::open-file (cons :selected tmp-path)))
-           (is (string= "m" (be::%text->string (be::text model))))
-           (is-true (be::modified-p model))
+        (is-false (be::request-quit model))
+        (is-false (process-event experimental-window
+                                 :key-pressed
+                                 (list "q" "q" 113 '(:CTRL))))
+        (is-true (be::modified-p model))
 
-           (is-false (be::request-quit model))
-           (is-false (process-event experimental-window
-                                    :key-pressed
-                                    (list "q" "q" 113 '(:CTRL))))
-           (is-true (be::modified-p model))
+        ;; Confirmation returning T allows open-file, new-file, and quit
+        (let ((be::*confirm-discard-modified-fn*
+                (lambda (prompt)
+                  (declare (ignore prompt))
+                  t)))
+          (is-true (be::open-file (cons :selected tmp-path)))
+          (is (string= "disk-content" (be::%text->string (be::text model))))
+          (is-false (be::modified-p model))
 
-           ;; Confirmation returning T allows open-file, new-file, and quit
-           (let ((be::*confirm-discard-modified-fn*
-                   (lambda (prompt)
-                     (declare (ignore prompt))
-                     t)))
-             (is-true (be::open-file (cons :selected tmp-path)))
-             (is (string= "disk-content" (be::%text->string (be::text model))))
-             (is-false (be::modified-p model))
+          (process-event experimental-window :key-pressed (list "n" "n" 110 nil))
+          (is-true (be::modified-p model))
+          (is-true (be::new-file model))
+          (is (string= "" (be::%text->string (be::text model))))
+          (is-false (be::modified-p model))
 
-             (process-event experimental-window :key-pressed (list "n" "n" 110 nil))
-             (is-true (be::modified-p model))
-             (is-true (be::new-file model))
-             (is (string= "" (be::%text->string (be::text model))))
-             (is-false (be::modified-p model))
-
-             (process-event experimental-window :key-pressed (list "k" "k" 107 nil))
-             (is-true (be::modified-p model))
-             (is-true (be::request-quit model))))
-      (when (probe-file tmp-path)
-        (delete-file tmp-path)))))
+          (process-event experimental-window :key-pressed (list "k" "k" 107 nil))
+          (is-true (be::modified-p model))
+          (is-true (be::request-quit model)))))))
 
 (test undo-and-redo-restore-text-cursor-and-stacks
   "Ctrl-z undoes edits and deletions, Ctrl-Shift-z / Ctrl-y redoes them, and new edits clear redo-stack."
@@ -684,71 +700,55 @@
 
 (test open-file-clears-undo-and-redo-stacks
   "Opening a file clears any prior undo and redo history."
-  (let* ((experimental-window (main :testing t))
-         (model be::*basic-editor-model*)
-         (tmp-path (format nil "/tmp/basic-editor-undo-open-~A.txt"
-                           (get-universal-time))))
-    (unwind-protect
-         (progn
-           (alexandria:write-string-into-file "loaded"
-                                              tmp-path
-                                              :if-exists :supersede
-                                              :if-does-not-exist :create)
-           (process-event experimental-window :key-pressed (list "q" "q" 113 nil))
-           (process-event experimental-window :key-pressed (list "w" "w" 119 nil))
-           (process-event experimental-window :key-pressed (list "z" "z" 122 '(:CTRL)))
-           (is-true (be::undo-stack model))
-           (is-true (be::redo-stack model))
+  (with-fresh-editor (:width 710 :height 250)
+    (with-temp-text-file (tmp-path "loaded")
+      (process-event experimental-window :key-pressed (list "q" "q" 113 nil))
+      (process-event experimental-window :key-pressed (list "w" "w" 119 nil))
+      (process-event experimental-window :key-pressed (list "z" "z" 122 '(:CTRL)))
+      (is-true (be::undo-stack model))
+      (is-true (be::redo-stack model))
 
-           (be::open-file (cons :selected tmp-path))
-           (is (string= "loaded" (be::%text->string (be::text model))))
-           (is (null (be::undo-stack model)))
-           (is (null (be::redo-stack model))))
-      (when (probe-file tmp-path)
-        (delete-file tmp-path)))))
+      (be::open-file (cons :selected tmp-path))
+      (is (string= "loaded" (be::%text->string (be::text model))))
+      (is (null (be::undo-stack model)))
+      (is (null (be::redo-stack model))))))
 
 (test modified-p-tracks-edits-and-resets-on-save-open-new
   "modified-p starts NIL, becomes T on buffer edits, and clears on save, open, and new-file."
-  (let* ((experimental-window (main :testing t))
-         (model be::*basic-editor-model*)
-         (tmp-path (format nil "/tmp/basic-editor-save-test-~A.txt"
-                           (get-universal-time))))
-    (unwind-protect
-         (progn
-           (is-false (be::modified-p model))
+  (with-fresh-editor (:width 710 :height 250)
+    (with-temp-text-file (tmp-path "")
+      (is-false (be::modified-p model))
 
-           ;; Typing sets modified-p
-           (process-event experimental-window :key-pressed (list "a" "a" 97 nil))
-           (is-true (be::modified-p model))
+      ;; Typing sets modified-p
+      (process-event experimental-window :key-pressed (list "a" "a" 97 nil))
+      (is-true (be::modified-p model))
 
-           ;; Saving to a file clears modified-p and records current-file
-           (be::save-file (cons :selected tmp-path))
-           (is-false (be::modified-p model))
-           (is (equal (cons :selected (format nil "file://~A" tmp-path))
-                      (be::current-file model)))
+      ;; Saving to a file clears modified-p and records current-file
+      (be::save-file (cons :selected tmp-path))
+      (is-false (be::modified-p model))
+      (is (equal (cons :selected (format nil "file://~A" tmp-path))
+                 (be::current-file model)))
 
-           ;; Direct save via Ctrl-s writes updated buffer without prompting and clears modified-p
-           (process-event experimental-window :key-pressed (list "b" "b" 98 nil))
-           (is-true (be::modified-p model))
-           (process-event experimental-window :key-pressed (list "s" "s" 115 '(:CTRL)))
-           (is-false (be::modified-p model))
-           (is (string= "ab" (alexandria:read-file-into-string tmp-path)))
+      ;; Direct save via Ctrl-s writes updated buffer without prompting and clears modified-p
+      (process-event experimental-window :key-pressed (list "b" "b" 98 nil))
+      (is-true (be::modified-p model))
+      (process-event experimental-window :key-pressed (list "s" "s" 115 '(:CTRL)))
+      (is-false (be::modified-p model))
+      (is (string= "ab" (alexandria:read-file-into-string tmp-path)))
 
-           ;; Deletion sets modified-p, and open-file resets it
-           (process-event experimental-window :key-pressed (list "" "BackSpace" 65288 nil))
-           (is-true (be::modified-p model))
-           (be::open-file (cons :selected tmp-path))
-           (is-false (be::modified-p model))
-           (is (string= "ab" (be::%text->string (be::text model))))
+      ;; Deletion sets modified-p, and open-file resets it
+      (process-event experimental-window :key-pressed (list "" "BackSpace" 65288 nil))
+      (is-true (be::modified-p model))
+      (be::open-file (cons :selected tmp-path))
+      (is-false (be::modified-p model))
+      (is (string= "ab" (be::%text->string (be::text model))))
 
-           ;; new-file clears modified-p and current-file
-           (be::insert-string-at-cursor model "xyz")
-           (is-true (be::modified-p model))
-           (be::new-file model)
-           (is-false (be::modified-p model))
-           (is (null (be::current-file model))))
-      (when (probe-file tmp-path)
-        (delete-file tmp-path)))))
+      ;; new-file clears modified-p and current-file
+      (be::insert-string-at-cursor model "xyz")
+      (is-true (be::modified-p model))
+      (be::new-file model)
+      (is-false (be::modified-p model))
+      (is (null (be::current-file model))))))
 
 (test status-line-reflects-modified-p
   "Status line appends * only when modified-p is non-nil."
@@ -764,6 +764,91 @@
     (be::adding-children model)
     (let ((dirty-status (be::text (second (boxes:children (be::world model))))))
       (is (alexandria:ends-with-subseq " *" dirty-status)))))
+
+(test menu-simple-actions-and-damage-queueing
+  "Menu actions update model/selection and queue damage rects on the window."
+  (with-fresh-editor ()
+    (be::insert-string-at-cursor model "hello")
+    (be::select-all model)
+
+    ;; Copy & Cut
+    (process-event experimental-window :menu-simple '("copy"))
+    (is (string= "hello" (be::%text->string (be::text model))))
+    (process-event experimental-window :menu-simple '("cut"))
+    (is (string= "" (be::%text->string (be::text model))))
+    (is-true (gui-window:has-pending-damage-p experimental-window))
+    (gui-window:clear-damage experimental-window)
+
+    ;; Paste (stub clipboard-read-text to avoid needing a live display)
+    (let ((orig (symbol-function 'gui-window-gtk:clipboard-read-text)))
+      (unwind-protect
+           (progn
+             (setf (symbol-function 'gui-window-gtk:clipboard-read-text)
+                   (lambda (cb) (funcall cb "restored")))
+             (process-event experimental-window :menu-simple '("paste"))
+             (is (string= "restored" (be::%text->string (be::text model)))))
+        (setf (symbol-function 'gui-window-gtk:clipboard-read-text) orig)))
+
+    ;; New (forced clean reset)
+    (gui-window:clear-damage experimental-window)
+    (be::new-file model :force t)
+    (process-event experimental-window :menu-simple '("new"))
+    (is (string= "" (be::%text->string (be::text model))))
+    (is-true (gui-window:has-pending-damage-p experimental-window))))
+
+(test motion-and-press-queue-damage-rects
+  "Pointer motion and button press queue non-empty pending damage rects."
+  (with-fresh-editor ()
+    (be::insert-string-at-cursor model "abc")
+    (gui-window:clear-damage experimental-window)
+
+    (process-event experimental-window :motion-enter '(20 60))
+    (is-true (gui-window:has-pending-damage-p experimental-window))
+
+    (gui-window:clear-damage experimental-window)
+    (process-event experimental-window :motion '(35 65))
+    (is-true (gui-window:has-pending-damage-p experimental-window))
+
+    (gui-window:clear-damage experimental-window)
+    (process-event experimental-window :pressed '(1 25 60))
+    (is-true (gui-window:has-pending-damage-p experimental-window))))
+
+(test shift-and-alt-shift-selection-navigation
+  "Shift+Right/End and Alt+Shift+Home extend selection-anchor cleanly."
+  (with-fresh-editor ()
+    (be::insert-string-at-cursor model (format nil "first~%second"))
+    (be::move-cursor-to-position model 0)
+
+    (process-event experimental-window :key-pressed '("" "Right" 114 (:shift)))
+    (process-event experimental-window :key-pressed '("" "Right" 114 (:shift)))
+    (is (equal '(0 . 2) (be::selection-range model)))
+
+    (process-event experimental-window :key-pressed '("" "End" 115 (:shift)))
+    (is (equal '(0 . 5) (be::selection-range model)))
+
+    (process-event experimental-window :key-pressed '("" "Home" 110 (:alt :shift)))
+    (is (equal '(0 . 5) (be::selection-range model)))))
+
+(test backspace-and-delete-selection-and-boundaries
+  "BackSpace and Delete handle active selections, empty buffers, and mid-line edits."
+  (with-fresh-editor ()
+    ;; Empty buffer boundaries
+    (process-event experimental-window :key-pressed '("" "BackSpace" 22 nil))
+    (process-event experimental-window :key-pressed '("" "Delete" 119 nil))
+    (is (string= "" (be::%text->string (be::text model))))
+
+    ;; Active selection deletion via BackSpace
+    (be::insert-string-at-cursor model "abcdef")
+    (setf (be::selection-anchor model) 1)
+    (be::move-cursor-to-position model 4)
+    (process-event experimental-window :key-pressed '("" "BackSpace" 22 nil))
+    (is (string= "aef" (be::%text->string (be::text model))))
+    (is (= 1 (be::text-position (be::cursor model))))
+
+    ;; Active selection deletion via Delete
+    (be::select-all model)
+    (process-event experimental-window :key-pressed '("" "Delete" 119 nil))
+    (is (string= "" (be::%text->string (be::text model))))))
 
 (test single-line-empty
   "one character file with empty content"
@@ -833,6 +918,7 @@
 (test three-lines-no-last-newline-navigation
       "three-line file without a trailing newline supports Down, End, and Home"
       (with-fixture prepare-text ((file-three-lines-no-last-newline-fname))
+        (is (plusp (length loaded-text)))
         (is (not (char= #\Newline (char loaded-text (1- (length loaded-text))))))
         (is (zerop (be::row (be::cursor model))))
         (is (zerop (be::col (be::cursor model))))
@@ -876,8 +962,6 @@
     (is (null (be::valid-cursor-position model 0 1000)))
     (is (null (be::valid-cursor-position model 0 2)))
     (is (null (be::valid-cursor-position model 1 0)))))
-
-(in-suite basic-editor-cursor-validation)
 
 (test valid-cursor-position-checks-target-row-length-and-types
   "valid-cursor-position checks column against target row and rejects non-integers."

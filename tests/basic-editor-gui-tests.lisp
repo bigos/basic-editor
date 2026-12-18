@@ -2,14 +2,13 @@
 
 (in-package #:basic-editor-test)
 
-
 ;;; ============= suites ================================================
+(def-suite basic-editor-gui-suite
+  :description "Suite to hold other suites and tests")
+
 (def-suite equality-for-gui
   :description "Suite to test if 2 and 2 is 4"
   :in basic-editor-gui-suite)
-
-(def-suite basic-editor-gui-suite
-  :description "Suite to hold other suites and tests")
 
 (in-suite equality-for-gui)
 
