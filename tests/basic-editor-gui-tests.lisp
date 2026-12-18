@@ -2,6 +2,10 @@
 
 (in-package #:basic-editor-test)
 
+(defun run-gui-suite ()
+  "Run the GTK4/GUI test suite."
+  (fiveam:run! 'basic-editor-gui-suite))
+
 ;;; ============= suites ================================================
 (def-suite basic-editor-gui-suite
   :description "Suite to hold GUI and simulated-window tests for basic-editor")
@@ -49,7 +53,7 @@
     (is (string= "Basic Editor" (getf about :program-name)))))
 
 (test live-gtk-window-smoke
-  "Smoke-tests live GTK initialization and teardown when a display or RUN_GUI_TESTS is set."
+  "Smoke-tests live GTK initialization and teardown; fails without a display or RUN_GUI_TESTS."
   (if (%gui-live-tests-enabled-p)
       (let ((win nil))
         (unwind-protect
@@ -58,4 +62,4 @@
                (is-true win))
           (when win
             (be::request-quit be::*basic-editor-model* :force t))))
-      (skip "Live GTK test skipped: no RUN_GUI_TESTS, DISPLAY, or WAYLAND_DISPLAY.")))
+      (fail "Live GTK test requires RUN_GUI_TESTS, DISPLAY, or WAYLAND_DISPLAY.")))
