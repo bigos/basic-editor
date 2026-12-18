@@ -766,7 +766,7 @@ namestring, and delete it on exit."
 
 (test shift-and-alt-shift-selection-navigation
       "Shift+Right/End extend selection-anchor; Alt+Shift+Home jumps to document start,
-  collapsing the selection when the anchor is already at position 0."
+collapsing the selection when the anchor is already at position 0."
       (with-fresh-editor ()
         (be::insert-string-at-cursor model (format nil "first~%second"))
         (be::move-cursor-to-position model 0)
@@ -778,8 +778,8 @@ namestring, and delete it on exit."
         (process-event experimental-window :key-pressed '("" "End" 115 (:shift)))
         (is (equal '(0 . 5) (be::selection-range model)))
 
-        ;; Alt+Shift+Home moves the cursor to position 0; since the anchor is
-        ;; already 0, the selection collapses to an empty range (NIL).
+        ;; Alt+Shift+Home moves the cursor to position 0. The anchor is already 0,
+        ;; so the selection collapses: selection-range returns NIL for an empty range.
         (process-event experimental-window :key-pressed '("" "Home" 110 (:alt :shift)))
         (is (null (be::selection-range model)))))
 
