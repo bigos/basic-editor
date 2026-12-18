@@ -236,7 +236,8 @@ namestring, and delete it on exit."
       (is (string= "a" one-char-text))
       (is (search "b" one-nl-text))
       (is (search "a" two-nl-text))
-      (is (= 3 (length (uiop:split-string three-text :separator '(#\Newline)))))
+      (is (= 4 (length (uiop:split-string three-text :separator '(#\Newline)))))
+      (is (char= #\Newline (char three-text (1- (length three-text)))))
       (is (char= #\A (char three-no-nl-text (1- (length three-no-nl-text))))))))
 
 (in-suite equality)
