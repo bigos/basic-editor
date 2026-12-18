@@ -4,7 +4,7 @@
 
 ;;; ============= suites ================================================
 (def-suite basic-editor-gui-suite
-  :description "Suite to hold other suites and tests")
+  :description "Suite to hold GUI and simulated-window tests for basic-editor")
 
 (def-suite equality-for-gui
   :description "Suite to test if 2 and 2 is 4"
