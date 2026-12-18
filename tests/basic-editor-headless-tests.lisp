@@ -83,10 +83,10 @@
   (example-text-content "single_line_one_character_no_newline.txt"))
 
 (defun file-single-line-one-character-with-newline-fname ()
-  (%example-text-path "single_line_one_character_with-newline.txt"))
+  (%example-text-path "single_line_one_character_with_newline.txt"))
 
 (defun file-single-line-one-character-with-newline-content ()
-  (example-text-content "single_line_one_character_with-newline.txt"))
+  (example-text-content "single_line_one_character_with_newline.txt"))
 
 ;;; ================= fixtures =================================================
 (def-fixture prepare-text (fpath)
@@ -765,20 +765,23 @@ namestring, and delete it on exit."
     (is-true (gui-window:has-pending-damage-p experimental-window))))
 
 (test shift-and-alt-shift-selection-navigation
-  "Shift+Right/End and Alt+Shift+Home extend selection-anchor cleanly."
-  (with-fresh-editor ()
-    (be::insert-string-at-cursor model (format nil "first~%second"))
-    (be::move-cursor-to-position model 0)
+      "Shift+Right/End extend selection-anchor; Alt+Shift+Home jumps to document start,
+  collapsing the selection when the anchor is already at position 0."
+      (with-fresh-editor ()
+        (be::insert-string-at-cursor model (format nil "first~%second"))
+        (be::move-cursor-to-position model 0)
 
-    (process-event experimental-window :key-pressed '("" "Right" 114 (:shift)))
-    (process-event experimental-window :key-pressed '("" "Right" 114 (:shift)))
-    (is (equal '(0 . 2) (be::selection-range model)))
+        (process-event experimental-window :key-pressed '("" "Right" 114 (:shift)))
+        (process-event experimental-window :key-pressed '("" "Right" 114 (:shift)))
+        (is (equal '(0 . 2) (be::selection-range model)))
 
-    (process-event experimental-window :key-pressed '("" "End" 115 (:shift)))
-    (is (equal '(0 . 5) (be::selection-range model)))
+        (process-event experimental-window :key-pressed '("" "End" 115 (:shift)))
+        (is (equal '(0 . 5) (be::selection-range model)))
 
-    (process-event experimental-window :key-pressed '("" "Home" 110 (:alt :shift)))
-    (is (equal '(0 . 5) (be::selection-range model)))))
+        ;; Alt+Shift+Home moves the cursor to position 0; since the anchor is
+        ;; already 0, the selection collapses to an empty range (NIL).
+        (process-event experimental-window :key-pressed '("" "Home" 110 (:alt :shift)))
+        (is (null (be::selection-range model)))))
 
 (test backspace-and-delete-selection-and-boundaries
   "BackSpace and Delete handle active selections, empty buffers, and mid-line edits."
