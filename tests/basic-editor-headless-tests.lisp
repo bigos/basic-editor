@@ -88,6 +88,12 @@
 (defun file-single-line-one-character-with-newline-content ()
   (example-text-content "single_line_one_character_with_newline.txt"))
 
+(defun file-single-line-one-character-two-newlines-fname ()
+  (%example-text-path "single_line_one_character_two_newlines.txt"))
+
+(defun file-single-line-one-character-two-newlines-content ()
+  (example-text-content "single_line_one_character_two_newlines.txt"))
+
 ;;; ================= fixtures =================================================
 (def-fixture prepare-text (fpath)
   (let* ((d (load-file-and-model fpath))
