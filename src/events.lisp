@@ -164,21 +164,22 @@
       (:pressed
        (destructuring-bind ((button x y)) args
          (gui-app:mouse-button-pressed button)
-         ;; FIX: use mouse-buttons (list of held buttons) instead of removed mouse-button
          (warn "mouse state ~S ~S"
                (when gui-app:*lisp-app*
                  (gui-app:mouse-buttons gui-app:*lisp-app*))
                (list button x y))
          (let ((char-child-found (and model (%find-character-under-mouse model))))
-           (when char-child-found
-             (warn "clicked ready to move cursor ~S" char-child-found)
-             (clear-selection model)
-             (move-cursor-to model
-                             (row char-child-found)
-                             (col char-child-found))
-             (when (eql button 1)
-               (ensure-selection-anchor model))
-             (%note-editor-target-damage lisp-window model char-child-found)))))
+           (if char-child-found
+               (progn
+                 (warn "clicked ready to move cursor ~S" char-child-found)
+                 (clear-selection model)
+                 (move-cursor-to model
+                                 (row char-child-found)
+                                 (col char-child-found))
+                 (when (eql button 1)
+                   (ensure-selection-anchor model))
+                 (%note-editor-target-damage lisp-window model char-child-found))
+               (%note-editor-full-damage lisp-window model)))))
       (:released
        (destructuring-bind ((button x y)) args
          (gui-app:mouse-button-released button)
