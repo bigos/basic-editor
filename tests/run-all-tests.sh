@@ -9,4 +9,4 @@ if [[ -z "${RUN_GUI_TESTS:-}" && -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" 
 fi
 
 
-exec sbcl --noinform --load ./all-tests-loader.lisp
+exec sbcl --noinform --load ./tests-loader-all.lisp

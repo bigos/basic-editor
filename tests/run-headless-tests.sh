@@ -2,4 +2,4 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
-exec sbcl --noinform --load ./headless-tests-loader.lisp
+exec sbcl --noinform --load ./tests-loader-headless.lisp
