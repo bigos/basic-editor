@@ -5,5 +5,7 @@
   (:local-nicknames (#:be #:basic-editor))
   (:export #:run!
            #:run-suite
-           #:basic-editor-gui-suite
-           #:basic-editor-suite))
+           #:run-headless-suite
+           #:run-gui-suite
+           #:basic-editor-suite
+           #:basic-editor-gui-suite))
