@@ -36,7 +36,7 @@
                   (:static-file "single_line_one_character_with_newline.txt")
                   (:static-file "single_line.txt")
                   (:static-file "three_lines_long.txt")
-                  (:static-file "three-lines_no_last_newline.txt")
+                  (:static-file "three_lines_no_last_newline.txt")
                   (:static-file "three_lines.txt")))
                (:file "packages")
                (:file "basic-editor-headless-tests")

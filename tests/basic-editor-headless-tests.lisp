@@ -65,7 +65,7 @@
   (%example-text-path "three_lines_long.txt"))
 
 (defun file-three-lines-no-last-newline-fname ()
-  (%example-text-path "three-lines_no_last_newline.txt"))
+  (%example-text-path "three_lines_no_last_newline.txt"))
 
 (defun file-three-lines-content ()
   (example-text-content "three_lines.txt"))
@@ -289,6 +289,7 @@ namestring, and delete it on exit."
     (is (plusp (length children)))
     (dolist (comp children)
       (let ((path (asdf:component-pathname comp)))
+        (warn "probing for file ~s" path)
         (is (probe-file path))))))
 
 (test test-single-line-fname
