@@ -6,4 +6,5 @@
 (ql:quickload :basic-editor/tests :silent t)
 
 (let ((ok (uiop:symbol-call :basic-editor-test :run-gui-suite)))
-  (sb-ext:exit :code (if ok 0 1)))
+  (finish-output)
+  (sb-ext:exit :code (if ok 0 1) :abort t))

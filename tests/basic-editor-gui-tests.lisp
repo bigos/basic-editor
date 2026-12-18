@@ -45,12 +45,19 @@
     (is (alexandria:starts-with-subseq "* " (be::format-window-title be::*basic-editor-model*)))))
 
 (test menu-bar-and-about-dialog-spec
-  "Menu bar builds without error and about-dialog returns expected metadata."
-  (let* ((win (main :testing t))
-         (about (be::about-dialog)))
-    (is-true (be:menu-bar gui-app:*lisp-app* win))
-    (is (listp about))
-    (is (string= "Basic Editor" (getf about :program-name)))))
+      "Menu bar builds without error and about-dialog returns expected metadata."
+      (let* ((win (main :testing t))
+             (about (be::about-dialog))
+             (gtk-app (gtk4:make-application
+                       :application-id "org.bigos.basic-editor.test-menu"
+                       :flags gio:+application-flags-flags-none+))
+             (real-app (gui-app:make-lisp-app gtk-app)))
+        (unwind-protect
+             (progn
+               (is-true (be:menu-bar gtk-app win))
+               (is (listp about))
+               (is (string= "Basic Editor" (getf about :program-name))))
+          (gobj:object-unref gtk-app))))
 
 (test live-gtk-window-smoke
   "Smoke-tests live GTK initialization and teardown; fails without a display or RUN_GUI_TESTS."
