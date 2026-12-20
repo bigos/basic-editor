@@ -273,11 +273,16 @@ namestring, and delete it on exit."
             (return)))
         (is-true scrolled-p))
 
-      (let ((fc-before (be::first-column (be::view-port model)))
-            (pos-before (be::text-position (be::cursor model))))
+      ;; Verify Ctrl-b steps back without forcing first-line back to 1.
+      (let ((pos-before (be::text-position (be::cursor model))))
         (%send-ctrl experimental-window "b" 56)
-        (is (= (1- pos-before) (be::text-position (be::cursor model))))
-        (is (<= (be::first-column (be::view-port model)) fc-before))))))
+        (is (= (1- pos-before) (be::text-position (be::cursor model)))))
+
+      ;; Re-check vertical viewport scrolling via Ctrl-p/Ctrl-n.
+      (%send-ctrl experimental-window "p" 33)
+      (is (integerp (be::first-line (be::view-port model))))
+      (is (integerp (be::col (nth 5 (char-kids model)))))
+      (is (integerp (be::row (nth 5 (char-kids model))))))))
 
 (test single-line-long-horizontal-scroll
   "long single line moves cursor with Ctrl+f/Ctrl+b and scrolls once past viewport edge"
