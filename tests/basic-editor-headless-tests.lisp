@@ -258,7 +258,8 @@ namestring, and delete it on exit."
       (is (= 0 (be::first-column (be::view-port model))))
       (is (= 1 (be::row (nth 5 (char-kids model)))))
 
-      ;; Ctrl-f moves the cursor first; scrolling only triggers at the viewport edge.
+      ;; Sync cursor to row 1 so Ctrl-f movement does not trigger a row-0 snapback.
+      (be::move-cursor-to model 1 0)
       (let ((start-pos (be::text-position (be::cursor model))))
         (%send-ctrl experimental-window "f" 41)
         (is (= (1+ start-pos) (be::text-position (be::cursor model))))
