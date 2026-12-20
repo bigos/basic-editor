@@ -107,17 +107,30 @@
         ((and (plusp pr) (> cur-row (+ fl pr)))
          (setf (first-line vp) (max 0 (- cur-row pr))))))))
 
+(defun %clamp-first-column-for-mode (model vp)
+  (when (and model vp)
+    (let ((cur-col (max 0 (or (and (cursor model) (col (cursor model))) 0))))
+      (if (eq (text-wrap model) :wrap)
+          ;; Soft-wrapped rows should not retain a stale horizontal shift.
+          (setf (first-column vp) 0)
+          ;; In :trim mode, never leave first-column past the cursor column.
+          (setf (first-column vp)
+                (min (max 0 (or (first-column vp) 0))
+                     cur-col))))))
+
 (defun %ensure-cursor-visible (model &optional (vp (and model (view-port model))))
   (when (and vp model (cursor model))
     (%ensure-cursor-row-visible model vp)
-    (let* ((cur-col (max 0 (or (col (cursor model)) 0)))
-           (fc (or (first-column vp) 0))
-           (vis (max 1 (%visible-cols-estimate model))))
-      (cond
-        ((< cur-col fc)
-         (setf (first-column vp) cur-col))
-        ((>= cur-col (+ fc vis))
-         (setf (first-column vp) (max 0 (- cur-col (1- vis)))))))))
+    (if (eq (text-wrap model) :wrap)
+        (setf (first-column vp) 0)
+        (let* ((cur-col (max 0 (or (col (cursor model)) 0)))
+               (fc (max 0 (or (first-column vp) 0)))
+               (vis (max 1 (%visible-cols-estimate model))))
+          (cond
+            ((< cur-col fc)
+             (setf (first-column vp) cur-col))
+            ((>= cur-col (+ fc vis))
+             (setf (first-column vp) (max 0 (- cur-col (1- vis))))))))))
 
 (defun %normalize-mods (mods)
   (remove-duplicates
