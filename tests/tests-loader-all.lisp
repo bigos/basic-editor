@@ -2,7 +2,7 @@
 
 (sb-ext:disable-debugger)
 
-(format t "~&running basic-editor GTK4/GUI tests~%~%")
+(format t "~&running all basic-editor tests~%~%")
 (ql:quickload :basic-editor/tests :silent t)
 
 (let ((ok1 (uiop:symbol-call :basic-editor-test :run-headless-suite)))

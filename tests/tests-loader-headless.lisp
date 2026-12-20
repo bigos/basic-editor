@@ -6,4 +6,4 @@
 (ql:quickload :basic-editor/tests :silent t)
 
 (let ((ok (uiop:symbol-call :basic-editor-test :run-headless-suite)))
-  (sb-ext:exit :code (if ok 0 1)))
+  (sb-ext:exit :code (if ok 0 1) :abort t))
