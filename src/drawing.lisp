@@ -13,13 +13,28 @@
 (defparameter *editor-viewport-y* 340)
 (defparameter *editor-bottom-margin* 0)
 (defparameter *editor-min-viewport-size* 20)
+(defparameter *editor-last-char-width* 10)
+(defparameter *editor-last-char-height* 18.0d0)
 
 (defun %editor-char-metrics (&optional (font-size *editor-font-size*))
   "Return (values char-width char-height) for the editor's monospace sample."
   (let* ((sample *editor-metric-sample*)
          (metrics (text-size sample font-size))
-         (width (floor (/ (getf metrics :width) (length sample))))
-         (height (getf metrics :height)))
+         (raw-width (floor (/ (getf metrics :width) (length sample))))
+         (raw-height (getf metrics :height))
+         (width (if (and raw-width (> raw-width 0))
+                    raw-width
+                    (or *editor-last-char-width*
+                        (max 1 (round (* font-size 0.6))))))
+         (height (if (and raw-height (> raw-height 0))
+                     raw-height
+                     (or *editor-last-char-height*
+                         (float font-size 0.0d0)))))
+    (unless (eq *environment* :testing)
+      (when (and raw-width (> raw-width 0))
+        (setf *editor-last-char-width* width))
+      (when (and raw-height (> raw-height 0))
+        (setf *editor-last-char-height* height)))
     (values width height)))
 
 (defun %editor-content-width (container-or-window-width)
