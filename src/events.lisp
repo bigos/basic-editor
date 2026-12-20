@@ -199,11 +199,7 @@
              (let ((container-width (%editor-content-width w)))
                (when (plusp bwidth)
                  (setf (wrap-at-column model)
-                       (%effective-wrap-column
-                        model
-                        container-width
-                        bwidth
-                        (%compute-wrap-column model container-width bwidth)))
+                       (%compute-wrap-column model container-width bwidth))
                  (reload-text-structure model)))))
          (%note-editor-full-damage lisp-window model)))
       (:key-pressed
