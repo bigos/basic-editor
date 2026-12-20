@@ -77,6 +77,11 @@
         (when (and candidate (typep candidate 'basic-editor-character))
           candidate)))))
 
+(defun %move-cursor-to-char-node (model char-child)
+  (if (pos char-child)
+      (move-cursor-to-position model (pos char-child))
+      (move-cursor-to model (row char-child) (col char-child))))
+
 (defun %handle-menu-simple (lisp-window action)
   (let ((model *basic-editor-model*))
     (cond
@@ -124,24 +129,6 @@
         (max 1 (- cols-in-container margin-cols)))
       80))
 
-(defun %log-hit-test (event button x y char-child)
-  (let* ((abs-coords (and char-child (boxes:coordinates-absolute char-child)))
-         (rel-coords (and char-child (boxes:coordinates-relative char-child))))
-    (warn "~A mouse=(~S ~S) button=~S -> char=~S pos=~S rc=(~S ~S) rel=(~S ~S) abs=(~S ~S) wh=(~S ~S)"
-          event
-          x y
-          button
-          char-child
-          (and char-child (pos char-child))
-          (and char-child (row char-child))
-          (and char-child (col char-child))
-          (and rel-coords (boxes:x rel-coords))
-          (and rel-coords (boxes:y rel-coords))
-          (and abs-coords (boxes:x abs-coords))
-          (and abs-coords (boxes:y abs-coords))
-          (and char-child (boxes:width char-child))
-          (and char-child (boxes:height char-child)))))
-
 (defmethod process-event ((lisp-window basic-editor-window) event &rest args)
   (let ((model *basic-editor-model*))
     (case event
@@ -160,11 +147,7 @@
                       (selection-anchor model))
              (let ((char-child-found (%find-character-under-mouse model)))
                (when char-child-found
-                 (if (pos char-child-found)
-                     (move-cursor-to-position model (pos char-child-found))
-                     (move-cursor-to model
-                                     (row char-child-found)
-                                     (col char-child-found)))
+                 (%move-cursor-to-char-node model char-child-found)
                  (%note-editor-target-damage lisp-window model char-child-found)))))))
       (:motion-enter
        (destructuring-bind ((x y)) args
@@ -188,11 +171,7 @@
            (if char-child-found
                (progn
                  (clear-selection model)
-                 (if (pos char-child-found)
-                     (move-cursor-to-position model (pos char-child-found))
-                     (move-cursor-to model
-                                     (row char-child-found)
-                                     (col char-child-found)))
+                 (%move-cursor-to-char-node model char-child-found)
                  (when (eql button 1)
                    (ensure-selection-anchor model))
                  (%note-editor-full-damage lisp-window model))
