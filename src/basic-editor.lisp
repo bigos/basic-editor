@@ -441,6 +441,7 @@ insertion with a single undo snapshot and a single text-structure reload."
                 (modified-p model) t)
           (reload-text-structure model)
           (move-cursor-to-position model new-pos)
+          (reset-cursor-goal-column (cursor model))
           (clear-selection model)
           t)))))
 
