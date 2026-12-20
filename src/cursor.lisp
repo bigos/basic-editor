@@ -2,6 +2,24 @@
 
 (in-package #:basic-editor)
 
+(defparameter *cursor-goal-columns*
+  #+sbcl (make-hash-table :test #'eq :weakness :key)
+  #-sbcl (make-hash-table :test #'eq)
+  "Maps CURSOR instances to their preferred column across vertical moves.")
+
+(defun reset-cursor-goal-column (cursor)
+  "Clear any remembered vertical goal column for CURSOR."
+  (when cursor
+    (remhash cursor *cursor-goal-columns*)))
+
+(defun %row-content-length (row)
+  "Return the number of editable characters in ROW, excluding a trailing newline."
+  (if row
+      (max 0 (- (end row)
+                (home row)
+                (if (ends-with-newline row) 1 0)))
+      0))
+
 (defmethod print-object ((obj cursor) stream)
   (print-unreadable-object (obj stream :type t :identity t)
     (format stream "~Sx~S - ~S"
@@ -84,11 +102,13 @@
 (defmethod move-cursor-to ((model basic-editor-model) row col)
   (let ((target-row (nth-row (text-structure model) row)))
     (when target-row
+      (reset-cursor-goal-column (cursor model))
       (move-cursor-to-position model (+ col (home target-row))))))
 
 (defmethod move-cursor-left ((model basic-editor-model))
   (let ((pos (text-position (cursor model))))
     (when (and pos (> pos 0))
+      (reset-cursor-goal-column (cursor model))
       (move-cursor-to-position model (1- pos)))))
 
 (defmethod move-cursor-right ((model basic-editor-model))
@@ -96,26 +116,38 @@
          (len (length text))
          (pos (or (text-position (cursor model)) 0)))
     (when (< pos len)
+      (reset-cursor-goal-column (cursor model))
       (move-cursor-to-position model (1+ pos)))))
 
+(defun %move-cursor-vertical (model direction)
+  "Move CURSOR one row :UP or :DOWN while preserving a goal column."
+  (let* ((ts (text-structure model))
+         (cur (cursor model))
+         (cur-row-num (and cur (row cur)))
+         (target-row-num (case direction
+                           (:up (and cur-row-num (1- cur-row-num)))
+                           (:down (and cur-row-num (1+ cur-row-num)))))
+         (target-row (and target-row-num (nth-row ts target-row-num))))
+    (when target-row
+      (let* ((goal-col (or (gethash cur *cursor-goal-columns*)
+                           (col cur)
+                           0))
+             (target-col (min goal-col (%row-content-length target-row)))
+             (target-pos (+ (home target-row) target-col)))
+        (setf (gethash cur *cursor-goal-columns*) goal-col)
+        (move-cursor-to-position model target-pos)
+        (unless (eql (row cur) target-row-num)
+          (setf (row cur) target-row-num
+                (col cur) target-col
+                (text-position cur) target-pos))))))
+
 (defmethod move-cursor-up ((model basic-editor-model))
-  (let ((column (col (cursor model)))
-        (previous-row (previous-row (text-structure model) (cursor model))))
-    (when previous-row
-      (move-cursor-to-position model
-                              (max (home previous-row)
-                                   (min (%row-last-index-pos previous-row)
-                                        (+ column (home previous-row))))))))
+  (%move-cursor-vertical model :up))
 
 (defmethod move-cursor-down ((model basic-editor-model) ignored)
   (declare (ignore ignored))
-  (let ((column (col (cursor model)))
-        (next-row (next-row (text-structure model) (cursor model))))
-    (when next-row
-      (move-cursor-to-position model
-                              (max (home next-row)
-                                   (min (%row-last-index-pos next-row)
-                                        (+ column (home next-row))))))))
+  (%move-cursor-vertical model :down))
+
 (defmethod move-cursor-home ((model basic-editor-model))
   (let* ((text (%text->string (text model)))
          (pos (max 0 (min (or (text-position (cursor model)) 0)
@@ -123,6 +155,7 @@
          (prev-nl (and (plusp pos)
                        (position #\Newline text :end pos :from-end t)))
          (line-start (if prev-nl (1+ prev-nl) 0)))
+    (reset-cursor-goal-column (cursor model))
     (move-cursor-to-position model line-start)))
 
 (defmethod move-cursor-end ((model basic-editor-model) ignored)
@@ -133,12 +166,15 @@
                           len)))
          (next-nl (position #\Newline text :start pos))
          (line-end (or next-nl len)))
+    (reset-cursor-goal-column (cursor model))
     (move-cursor-to-position model line-end)))
 
 (defmethod move-cursor-first-line-home ((model basic-editor-model))
+  (reset-cursor-goal-column (cursor model))
   (move-cursor-to-position model 0))
 
 (defmethod move-cursor-last-line-end ((model basic-editor-model))
   (let ((last (last-row (text-structure model))))
     (when last
+      (reset-cursor-goal-column (cursor model))
       (move-cursor-to-position model (%row-last-index-pos last)))))
