@@ -397,7 +397,7 @@ is included in its last visual row's END). Empty text yields one empty row."
   (when (and model (cursor model) (redo-stack model))
     (let ((next (pop (redo-stack model))))
       (push (%make-editor-snapshot model) (undo-stack model))
-      (%apply-editor-snapshot model next :modified t)
+      (%apply-editor-snapshot model next :modified (getf next :modified-p))
       t)))
 
 ;;; =========================== clipboard & edits ==============================
