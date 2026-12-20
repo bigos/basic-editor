@@ -200,11 +200,12 @@
                             (:wrap :trim))))
 
 (defun sample-text-stats (model)
-  "Build the row hash. Walk the text line-by-line; within each logical line,
-wrap at WRAP-AT-COLUMN into visual rows. HOME is the offset of a row's first
-char; END is one past its last char (the newline that terminates a logical line
-is included in its last visual row's END). Empty text yields one empty row."
+  "Build the row hash. In :WRAP mode, walk line-by-line and wrap at
+WRAP-AT-COLUMN into visual rows. In :TRIM mode, emit one row per logical
+line. HOME is the offset of a row's first char; END is one past its last char
+(including any terminating newline). Empty text yields one empty row."
   (let* ((text (%text->string (text model)))
+         (wrap-p (eq (text-wrap model) :wrap))
          (wrap-col (max 1 (or (wrap-at-column model) 80)))
          (lines-hash (make-hash-table :test #'eql))
          (len (length text))
@@ -219,16 +220,18 @@ is included in its last visual row's END). Empty text yields one empty row."
           (loop while (< pos len)
                 for nl = (position #\Newline text :start pos)
                 for line-end = (or nl len)
-                for row-end  = (if nl (1+ nl) len)
+                for row-end = (if nl (1+ nl) len)
                 for line-len = (- line-end pos)
-                do (if (<= line-len wrap-col)
-                       (emit pos row-end)
-                       (loop for start from pos below line-end by wrap-col
-                             for last = (>= (+ start wrap-col) line-end)
-                             do (emit start
-                                      (if last
-                                          row-end
-                                          (+ start wrap-col)))))
+                do (cond
+                     ((or (not wrap-p) (<= line-len wrap-col))
+                      (emit pos row-end))
+                     (t
+                      (loop for start from pos below line-end by wrap-col
+                            for last = (>= (+ start wrap-col) line-end)
+                            do (emit start
+                                     (if last
+                                         row-end
+                                         (+ start wrap-col))))))
                    (setf pos row-end)))
       lines-hash)))
 
