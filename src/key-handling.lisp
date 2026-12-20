@@ -67,9 +67,19 @@
         0)))
 
 (defun %max-scroll-column (model)
-  (let ((len (length (%text->string (text model)))))
-    (if (plusp len)
-        (max 0 (1- len))
+  (let* ((ts (and model (text-structure model)))
+         (data (and ts (data ts))))
+    (if (and data (plusp (hash-table-count data)))
+        (loop for row being the hash-values of data
+              for width = (max 0 (- (end row) (home row)))
+              ;; Strip trailing newline from the width calculation if present
+              for text = (%text->string (text model))
+              for effective-width = (if (and (> width 0)
+                                             (<= (end row) (length text))
+                                             (char= #\Newline (char text (1- (end row)))))
+                                        (1- width)
+                                        width)
+              maximize (max 0 (1- effective-width)))
         0)))
 
 (defun %ensure-cursor-row-visible (model &optional (vp (and model (view-port model))))
@@ -82,6 +92,29 @@
          (setf (first-line vp) cur-row))
         ((and (plusp pr) (> cur-row (+ fl pr)))
          (setf (first-line vp) (max 0 (- cur-row pr))))))))
+
+(defun %visible-cols-estimate (model)
+  (let* ((vp (and model (view-port model)))
+         (container (and model (the-container model)))
+         (w (or (and container (boxes:width container))
+                (and vp (car (size vp)))
+                400)))
+    (multiple-value-bind (bwidth _bheight)
+        (%editor-char-metrics)
+      (declare (ignore _bheight))
+      (max 1 (floor (/ (%editor-content-width w) (max 1 (1+ bwidth))))))))
+
+(defun %ensure-cursor-visible (model &optional (vp (and model (view-port model))))
+  (when (and vp model (cursor model))
+    (%ensure-cursor-row-visible model vp)
+    (let* ((cur-col (max 0 (or (col (cursor model)) 0)))
+           (fc (or (first-column vp) 0))
+           (vis (max 1 (1- (%visible-cols-estimate model)))))
+      (cond
+        ((< cur-col fc)
+         (setf (first-column vp) cur-col))
+        ((>= cur-col (+ fc vis))
+         (setf (first-column vp) (max 0 (- cur-col (1- vis)))))))))
 
 (defun %normalize-mods (mods)
   (remove-duplicates
