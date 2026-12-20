@@ -117,8 +117,6 @@
              (sel (selection-range model))
              (resolved-cursor-rc nil))
 
-        (setf (wrap-at-column model) wrap-column)
-
         (loop for last-relx = nil then relx
               for last-rely = nil then rely
               for last-char = nil then c
@@ -206,10 +204,6 @@
                   into cursors
 
               finally
-                 (setf (all-lines-count model) row)
-                 (setf (lines vp) (when max-seen-row (1+ max-seen-row)))
-                 (setf (max-column vp) maxcol)
-                 (setf (seen-chars model) the-chars)
                  (let ((fallback-x (and last-relx (+ last-relx bwidth)))
                        (fallback-outside
                          (or (null last-relx)
@@ -224,6 +218,11 @@
                                       (- width-text-container *editor-right-gutter*))))))
                    (return (list
                             :chars the-chars
+                            :wrap-column wrap-column
+                            :all-lines-count row
+                            :lines (when max-seen-row (1+ max-seen-row))
+                            :max-column maxcol
+                            :seen-chars the-chars
                             :cursor-row-col resolved-cursor-rc
                             :cursor (or cursors
                                         (unless fallback-outside
@@ -242,12 +241,23 @@
                                                           :col nil
                                                           :pos nil))))))))))))
 
+
 (defun %sync-cursor-row-col-from-layout (model cursor-row-col)
   (let ((cur (and model (cursor model))))
     (when (and cur cursor-row-col
                (or (null (row cur)) (null (col cur))))
       (setf (row cur) (car cursor-row-col)
             (col cur) (cdr cursor-row-col)))))
+(defun %apply-layout-metrics (model layout)
+  (let ((vp (view-port model)))
+    (setf (wrap-at-column model) (getf layout :wrap-column)
+          (all-lines-count model) (getf layout :all-lines-count)
+          (seen-chars model) (getf layout :seen-chars))
+    (when vp
+      (setf (lines vp) (getf layout :lines)
+            (max-column vp) (getf layout :max-column))))
+  (%sync-cursor-row-col-from-layout model
+                                    (getf layout :cursor-row-col)))
 
 (defun adding-children-viewport (model world)
   (assert (typep model 'basic-editor-model))
@@ -265,8 +275,7 @@
          (calculated-characters (calculate-chars model
                                                  (width text-container)
                                                  (height text-container))))
-    (%sync-cursor-row-col-from-layout model
-                                      (getf calculated-characters :cursor-row-col))
+    (%apply-layout-metrics model calculated-characters)
     (add-children text-container (getf calculated-characters :chars))
     (add-children text-container (getf calculated-characters :cursor))
 
