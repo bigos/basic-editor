@@ -217,7 +217,14 @@ line. HOME is the offset of a row's first char; END is one past its last char
          (row 0))
     (labels ((emit (home end)
                (setf (gethash row lines-hash)
-                     (make-instance 'text-row :row row :home home :end end))
+                     (make-instance 'text-row
+                                    :row row
+                                    :home home
+                                    :end end
+                                    :ends-with-newline
+                                    (and (plusp end)
+                                         (<= end len)
+                                         (char= #\Newline (char text (1- end))))))
                (incf row)))
       (if (zerop len)
           (emit 0 0)

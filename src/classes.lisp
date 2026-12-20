@@ -12,7 +12,9 @@
 (defclass/std text-row ()
   ((row  :type integer)
    (home :type integer)
-   (end  :type integer))
+   (end  :type integer)
+   (ends-with-newline :std nil :type boolean
+                      :documentation "T when the last character of this row is a NEWLINE."))
   (:documentation
    "Element of text-structure hash."))
 

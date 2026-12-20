@@ -33,7 +33,15 @@
             for next-r = (gethash (1+ idx) data)
             when r
               do (cond
-                   ((and next-r (>= position (home next-r)))
+                   ;; Skip this row when POSITION is strictly past the next
+                   ;; row's home, OR when it is exactly at the next row's home
+                   ;; and this row ends with a newline (logical boundary).
+                   ;; At a wrap boundary (no newline), POSITION stays on this
+                   ;; row at col = wrap-col.
+                   ((and next-r
+                         (or (> position (home next-r))
+                             (and (= position (home next-r))
+                                  (ends-with-newline r))))
                     nil)
                    ((<= (home r) position (end r))
                     (return r)))
@@ -116,14 +124,16 @@
 
 (defmethod move-cursor-end ((model basic-editor-model) ignored)
   (declare (ignore ignored))
-  (let ((cur-row (current-row (text-structure model) (cursor model))))
+  (let* ((ts (text-structure model))
+         (cur-row (current-row ts (cursor model))))
     (when cur-row
       (let* ((text (%text->string (text model)))
              (row-end (end cur-row))
-             (before-newline-p
-               (and (> row-end (home cur-row))
-                    (<= row-end (length text))
-                    (char= #\Newline (char text (1- row-end))))))
+             (before-newline-p (ends-with-newline cur-row)))
+        ;; With the updated %find-row-for-position, moving to ROW-END at a
+        ;; wrap boundary resolves to (row, wrap-col) on CUR-ROW. At a logical
+        ;; boundary it resolves to the next row's col 0, so back off to the
+        ;; newline position.
         (move-cursor-to-position model
                                  (if before-newline-p
                                      (1- row-end)
