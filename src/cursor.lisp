@@ -141,12 +141,30 @@
                 (col cur) target-col
                 (text-position cur) target-pos))))))
 
+(defparameter *goal-col* nil)
+
+(defun %step-row (model delta)
+  (let* ((cur (cursor model))
+         (ts (text-structure model))
+         (target-row-num (+ (row cur) delta))
+         (target-row (nth-row ts target-row-num)))
+    (when target-row
+      (let* ((goal (or *goal-col* (col cur) 0))
+             (row-len (max 0 (- (end target-row)
+                                (home target-row)
+                                (if (ends-with-newline target-row) 1 0))))
+             (col (min goal row-len)))
+        (setf *goal-col* goal
+              (row cur) target-row-num
+              (col cur) col
+              (text-position cur) (+ (home target-row) col))))))
+
 (defmethod move-cursor-up ((model basic-editor-model))
-  (%move-cursor-vertical model :up))
+  (%step-row model -1))
 
 (defmethod move-cursor-down ((model basic-editor-model) ignored)
   (declare (ignore ignored))
-  (%move-cursor-vertical model :down))
+  (%step-row model 1))
 
 (defmethod move-cursor-home ((model basic-editor-model))
   (let* ((text (%text->string (text model)))
