@@ -84,7 +84,8 @@
              (vp (view-port model))
              (first-col (first-column vp))
              (first-row (first-line vp))
-             (sel (selection-range model)))
+             (sel (selection-range model))
+             (resolved-cursor-rc nil))
 
         (setf (wrap-at-column model) wrap-column)
 
@@ -157,8 +158,7 @@
                   into the-chars
 
               when (eql cur-pos pos)
-                do (setf (row cur) row
-                         (col cur) col)
+                do (setf resolved-cursor-rc (cons row col))
                 and collect (make-instance 'basic-editor-cursor
                                            :bchar #\_
                                            :font-size font-size
@@ -178,6 +178,7 @@
                  (setf (seen-chars model) the-chars)
                  (return (list
                           :chars the-chars
+                          :cursor-row-col resolved-cursor-rc
                           :cursor (or cursors
                                       (when (and last-relx last-rely)
                                         (list

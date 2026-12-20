@@ -103,7 +103,7 @@
        (%note-editor-full-damage lisp-window model))
       ((equalp action "quit")
        (format t "menu selected quit~%")
-       (gui-window-gtk:close-all-windows-and-quit))
+       (request-quit model))
       ((equalp action "about")
        (format t "menu selected about~%")
        (gui-window-gtk:present-about-dialog (about-dialog)))

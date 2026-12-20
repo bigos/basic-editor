@@ -83,14 +83,27 @@
         ((and (plusp pr) (> cur-row (+ fl pr)))
          (setf (first-line vp) (max 0 (- cur-row pr))))))))
 
+(defun %normalize-mods (mods)
+  (remove-duplicates
+   (mapcar (lambda (m)
+             (if (symbolp m)
+                 (intern (string-upcase (symbol-name m)) :keyword)
+                 m))
+           mods)))
+
+(defun %mods-equal-p (mods expected)
+  (null (set-exclusive-or (%normalize-mods mods)
+                          (%normalize-mods expected))))
+
 (defun %has-ctrl-or-alt-p (mods)
-  (some (lambda (m) (member m '(:ctrl :alt :CTRL :ALT))) mods))
+  (some (lambda (m) (member m '(:ctrl :alt)))
+        (%normalize-mods mods)))
 
 (defun handle-key-pressed (entered key-name key-code mods lisp-window)
   (%log-key-press entered key-name key-code mods)
   (labels ((match-key (name &optional mod-keys)
              (and (equal key-name name)
-                  (equal mods mod-keys))))
+                  (%mods-equal-p mods mod-keys))))
     (let* ((model *basic-editor-model*)
            (vp (and model (view-port model))))
       (cond
