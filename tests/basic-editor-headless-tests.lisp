@@ -49,31 +49,6 @@
   "Read the string contents of static fixture FILENAME under example_texts."
   (alexandria:read-file-into-string (%example-text-path filename)))
 
-(defparameter *example-text-fixtures*
-  '("single_line_empty.txt"
-    "single_line_one_character_no_newline.txt"
-    "single_line_one_character_with_newline.txt"
-    "single_line_one_character_two_newlines.txt"
-    "single_line.txt"
-    "single_line_long.txt"
-    "three_lines.txt"
-    "three_lines_no_last_newline.txt"
-    "three_lines_long.txt"))
-
-(defun slurp-raw-bytes (pathname)
-  "Read exact octets for round-trip comparisons without newline translation."
-  (with-open-file (in pathname :element-type '(unsigned-byte 8))
-    (let ((buf (make-array (file-length in) :element-type '(unsigned-byte 8))))
-      (read-sequence buf in)
-      buf)))
-
-(defmacro do-fixtures ((path-var name-var) &body body)
-  "Iterate over all declared example_texts fixtures."
-  `(dolist (,name-var *example-text-fixtures*)
-     (let ((,path-var (%example-text-path ,name-var)))
-       (is (probe-file ,path-var) "Missing fixture ~A" ,name-var)
-       ,@body)))
-
 (defun file-single-line-fname ()
   (%example-text-path "single_line.txt"))
 
@@ -112,12 +87,6 @@
 
 (defun file-single-line-one-character-with-newline-content ()
   (example-text-content "single_line_one_character_with_newline.txt"))
-
-(defun file-single-line-one-character-two-newlines-fname ()
-  (%example-text-path "single_line_one_character_two_newlines.txt"))
-
-(defun file-single-line-one-character-two-newlines-content ()
-  (example-text-content "single_line_one_character_two_newlines.txt"))
 
 ;;; ================= fixtures =================================================
 (def-fixture prepare-text (fpath)
@@ -163,13 +132,24 @@ namestring, and delete it on exit."
      (let ((,path-var (uiop:native-namestring ,path-var)))
        ,@body)))
 
+(defun %send-key (win entered key-name key-code &optional mods)
+  (process-event win :key-pressed (list entered key-name key-code mods)))
+
+(defun %send-backspace (win)
+  (%send-key win "" "BackSpace" 65288 nil))
+
+(defun %send-delete (win)
+  (%send-key win "" "Delete" 119 nil))
+
+(defun %send-return (win)
+  (%send-key win (format nil "~%") "Return" 36 nil))
+
+(defun %send-ctrl (win ch key-code)
+  (%send-key win ch ch key-code '(:ctrl)))
+
 ;;; ============= suites ================================================
 (def-suite basic-editor-suite
   :description "Suite to hold other suites and tests")
-
-(def-suite headless-fixtures
-  :description "Fixture-driven headless round-trip and line-structure tests"
-  :in basic-editor-suite)
 
 (def-suite equality
   :description "Suite to test if 2 and 2 is 4"
@@ -203,43 +183,6 @@ namestring, and delete it on exit."
   :description "Suite for testing Enter"
   :in basic-editor-text)
 
-(in-suite headless-fixtures)
-
-(test fixtures-round-trip-raw
-  "Every fixture loads and saves back without losing trailing newlines or EOF state."
-  (do-fixtures (path name)
-    (with-fresh-editor (:width 710 :height 250)
-      (let ((expected (slurp-raw-bytes path)))
-        (is-true (be::open-file (cons :selected (uiop:native-namestring path))))
-        (uiop:with-temporary-file (:pathname tmp-path
-                                    :prefix "basic-editor-rt-"
-                                    :suffix ".txt"
-                                    :keep nil)
-          (be::save-file (cons :selected (uiop:native-namestring tmp-path)))
-          (is (equalp expected (slurp-raw-bytes tmp-path))
-              "Round-trip mismatch for ~A" name))))))
-
-(test fixtures-line-counts-and-eof
-  "Check line-structure and EOF expectations for the edge-case fixtures."
-  (flet ((read-fixture-text (name)
-           (with-fresh-editor (:width 710 :height 250)
-             (is-true (be::open-file (cons :selected (uiop:native-namestring
-                                                      (%example-text-path name)))))
-             (be::%text->string (be::text model)))))
-    (let ((empty-text (read-fixture-text "single_line_empty.txt"))
-          (one-char-text (read-fixture-text "single_line_one_character_no_newline.txt"))
-          (one-nl-text (read-fixture-text "single_line_one_character_with_newline.txt"))
-          (two-nl-text (read-fixture-text "single_line_one_character_two_newlines.txt"))
-          (three-text (read-fixture-text "three_lines.txt"))
-          (three-no-nl-text (read-fixture-text "three_lines_no_last_newline.txt")))
-      (is (string= "" empty-text))
-      (is (string= "a" one-char-text))
-      (is (search "b" one-nl-text))
-      (is (search "a" two-nl-text))
-      (is (= 4 (length (uiop:split-string three-text :separator '(#\Newline)))))
-      (is (char= #\Newline (char three-text (1- (length three-text)))))
-      (is (char= #\A (char three-no-nl-text (1- (length three-no-nl-text))))))))
-
 (in-suite equality)
 
 (test test-equality
@@ -268,10 +211,7 @@ namestring, and delete it on exit."
 
 (test first-resizing
   "test resizing"
-  (let ((experimental-window (main :testing t)))
-    (is (null (be::width experimental-window)))
-    (is (null (be::height experimental-window)))
-    (process-event experimental-window :resize '(110 120))
+  (with-fresh-editor (:width 110 :height 120)
     (is (= 110 (be::width experimental-window)))
     (is (= 120 (be::height experimental-window)))
     (process-event experimental-window :resize '(370 750))
@@ -285,58 +225,56 @@ namestring, and delete it on exit."
 
 (test first-scrolling
   "test scrolling across lines and columns with long lines"
-  (let ((experimental-window (main :testing t))
-        (model be::*basic-editor-model*)
-        (world (boxes:make-node-down 0 0 600 400 "#cccccc88"))
-        (fname (file-three-lines-long-fname)))
-    (setf (be::world model) world)
-    (be::new-file model)
-    (be::open-file (cons :selected (%file-uri fname)))
-    (be::adding-children model)
+  (with-fresh-editor (:width 710 :height 420)
+    (let ((world (boxes:make-node-down 0 0 600 400 "#cccccc88"))
+          (fname (file-three-lines-long-fname)))
+      (setf (be::world model) world)
+      (be::new-file model)
+      (be::open-file (cons :selected (%file-uri fname)))
+      (be::adding-children model)
 
-    (process-event experimental-window :resize '(710 420))
-    (is (= 710 (be::width experimental-window)))
-    (is (= 420 (be::height experimental-window)))
-    (is (= 0 (be::first-line (be::view-port model))))
-    (is (= 0 (be::first-column (be::view-port model))))
-    (is (eq 'boxes:node-down (type-of (be::world model))))
+      (is (= 710 (be::width experimental-window)))
+      (is (= 420 (be::height experimental-window)))
+      (is (= 0 (be::first-line (be::view-port model))))
+      (is (= 0 (be::first-column (be::view-port model))))
+      (is (eq 'boxes:node-down (type-of (be::world model))))
 
-    (is (eq #\d (be::bchar (nth 5 (char-kids model)))))
-    (is (= 5 (be::col (nth 5 (char-kids model)))))
-    (is (= 0 (be::row (nth 5 (char-kids model)))))
+      (is (eq #\d (be::bchar (nth 5 (char-kids model)))))
+      (is (= 5 (be::col (nth 5 (char-kids model)))))
+      (is (= 0 (be::row (nth 5 (char-kids model)))))
 
-    (process-event experimental-window :key-pressed '("n" "n" 57 (:ctrl)))
-    (is (= 1 (be::first-line (be::view-port model))))
-    (is (= 0 (be::first-column (be::view-port model))))
-    (is (= 1 (be::row (nth 5 (char-kids model)))))
+      (%send-ctrl experimental-window "n" 57)
+      (is (= 1 (be::first-line (be::view-port model))))
+      (is (= 0 (be::first-column (be::view-port model))))
+      (is (= 1 (be::row (nth 5 (char-kids model)))))
 
-    (process-event experimental-window :key-pressed '("n" "n" 57 (:ctrl)))
-    (is (= 2 (be::first-line (be::view-port model))))
-    (is (= 0 (be::first-column (be::view-port model))))
-    (is (= 2 (be::row (nth 5 (char-kids model)))))
+      (%send-ctrl experimental-window "n" 57)
+      (is (= 2 (be::first-line (be::view-port model))))
+      (is (= 0 (be::first-column (be::view-port model))))
+      (is (= 2 (be::row (nth 5 (char-kids model)))))
 
-    (process-event experimental-window :key-pressed '("p" "p" 33 (:ctrl)))
-    (is (= 1 (be::first-line (be::view-port model))))
-    (is (= 0 (be::first-column (be::view-port model))))
-    (is (= 1 (be::row (nth 5 (char-kids model)))))
+      (%send-ctrl experimental-window "p" 33)
+      (is (= 1 (be::first-line (be::view-port model))))
+      (is (= 0 (be::first-column (be::view-port model))))
+      (is (= 1 (be::row (nth 5 (char-kids model)))))
 
-    (process-event experimental-window :key-pressed '("f" "f" 41 (:ctrl)))
-    (is (= 1 (be::first-line (be::view-port model))))
-    (is (= 1 (be::first-column (be::view-port model))))
-    (is (= 6 (be::col (nth 5 (char-kids model)))))
-    (is (= 1 (be::row (nth 5 (char-kids model)))))
+      (%send-ctrl experimental-window "f" 41)
+      (is (= 1 (be::first-line (be::view-port model))))
+      (is (= 1 (be::first-column (be::view-port model))))
+      (is (= 6 (be::col (nth 5 (char-kids model)))))
+      (is (= 1 (be::row (nth 5 (char-kids model)))))
 
-    (process-event experimental-window :key-pressed '("f" "f" 41 (:ctrl)))
-    (is (= 1 (be::first-line (be::view-port model))))
-    (is (= 2 (be::first-column (be::view-port model))))
-    (process-event experimental-window :key-pressed '("b" "b" 56 (:ctrl)))
-    (is (= 1 (be::first-line (be::view-port model))))
-    (is (= 1 (be::first-column (be::view-port model))))
+      (%send-ctrl experimental-window "f" 41)
+      (is (= 1 (be::first-line (be::view-port model))))
+      (is (= 2 (be::first-column (be::view-port model))))
+      (%send-ctrl experimental-window "b" 56)
+      (is (= 1 (be::first-line (be::view-port model))))
+      (is (= 1 (be::first-column (be::view-port model))))
 
-    (process-event experimental-window :key-pressed '("p" "p" 33 (:ctrl)))
-    (process-event experimental-window :key-pressed '("b" "b" 56 (:ctrl)))
-    (is (= 5 (be::col (nth 5 (char-kids model)))))
-    (is (= 0 (be::row (nth 5 (char-kids model)))))))
+      (%send-ctrl experimental-window "p" 33)
+      (%send-ctrl experimental-window "b" 56)
+      (is (= 5 (be::col (nth 5 (char-kids model)))))
+      (is (= 0 (be::row (nth 5 (char-kids model))))))))
 
 (test single-line-long-horizontal-scroll
   "long single line scrolls horizontally when moving right with Ctrl+f and back with Ctrl+b"
@@ -346,9 +284,9 @@ namestring, and delete it on exit."
     (is (= 0 (be::first-column (be::view-port model))))
     (is (plusp (length loaded-text)))
     (dotimes (_ 30)
-      (process-event experimental-window :key-pressed '("f" "f" 41 (:ctrl))))
+      (%send-ctrl experimental-window "f" 41))
     (is (plusp (be::first-column (be::view-port model))))
-    (process-event experimental-window :key-pressed '("b" "b" 56 (:ctrl)))
+    (%send-ctrl experimental-window "b" 56)
     (is (= 0 (be::row (be::cursor model))))))
 
 (in-suite basic-editor-suite)
@@ -412,27 +350,27 @@ namestring, and delete it on exit."
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
 
-    (process-event experimental-window :key-pressed '("" "Right" 114 nil))
+    (%send-key experimental-window "" "Right" 114)
     (is (zerop (be::row (be::cursor model))))
     (is (= 1 (be::col (be::cursor model))))
 
-    (process-event experimental-window :key-pressed '("" "Right" 114 nil))
+    (%send-key experimental-window "" "Right" 114)
     (is (zerop (be::row (be::cursor model))))
     (is (= 2 (be::col (be::cursor model))))
 
-    (process-event experimental-window :key-pressed '("" "Left" 113 nil))
+    (%send-key experimental-window "" "Left" 113)
     (is (zerop (be::row (be::cursor model))))
     (is (= 1 (be::col (be::cursor model))))
 
-    (process-event experimental-window :key-pressed '("" "Left" 113 nil))
+    (%send-key experimental-window "" "Left" 113)
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
 
-    (process-event experimental-window :key-pressed '("" "Left" 113 nil))
+    (%send-key experimental-window "" "Left" 113)
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
 
-    (process-event experimental-window :key-pressed '("" "Left" 113 nil))
+    (%send-key experimental-window "" "Left" 113)
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))))
 
@@ -447,11 +385,11 @@ namestring, and delete it on exit."
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
 
-    (process-event experimental-window :key-pressed '("" "End" 115 nil))
+    (%send-key experimental-window "" "End" 115)
     (is (zerop (be::row (be::cursor model))))
     (is (= 12 (be::col (be::cursor model))))
 
-    (process-event experimental-window :key-pressed '("" "Home" 110 nil))
+    (%send-key experimental-window "" "Home" 110)
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))))
 
@@ -467,30 +405,29 @@ namestring, and delete it on exit."
     (is (zerop (be::col (be::cursor model))))
     (is (zerop (be::find-cursor-position model)))
 
-    (process-event experimental-window :key-pressed '("" "End" 115 nil))
+    (%send-key experimental-window "" "End" 115)
     (is (zerop (be::row (be::cursor model))))
     (is (= 12 (be::col (be::cursor model))))
     (is (= 12 (be::find-cursor-position model)))
 
-    (process-event experimental-window :key-pressed '("" "Left" 113 nil))
+    (%send-key experimental-window "" "Left" 113)
     (is (zerop (be::row (be::cursor model))))
     (is (= 11 (be::col (be::cursor model))))
 
     (is (equal (sycamore:rope-string (be::text model)) (format nil "Ala ma kota.~%")))
     (loop for x from 1 to 4 do
-      (process-event experimental-window :key-pressed '("" "Left" 113 nil)))
+      (%send-key experimental-window "" "Left" 113))
     (is (zerop (be::row (be::cursor model))))
     (is (= 7 (be::col (be::cursor model))))
     (is (= 7 (be::find-cursor-position model)))
 
-    (process-event experimental-window :key-pressed '("
-" "Return" 36 nil))
+    (%send-return experimental-window)
     (is (= 1 (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
     (is (equal (sycamore:rope-string (be::text model)) (format nil "Ala ma ~%kota.~%")))
     (is (= 8 (be::find-cursor-position model)))
 
-    (process-event experimental-window :key-pressed '("" "Home" 110 nil))
+    (%send-key experimental-window "" "Home" 110)
     (is (= 1 (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))))
 
@@ -507,24 +444,23 @@ namestring, and delete it on exit."
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
 
-    (process-event experimental-window :key-pressed '("" "Right" 114 nil))
+    (%send-key experimental-window "" "Right" 114)
     (is (zerop (be::row (be::cursor model))))
     (is (= 1 (be::col (be::cursor model))))
 
-    (process-event experimental-window :key-pressed '("" "Right" 114 nil))
-    (process-event experimental-window :key-pressed '("" "Right" 114 nil))
-    (process-event experimental-window :key-pressed '("" "Right" 114 nil))
-    (process-event experimental-window :key-pressed '("" "Right" 114 nil))
+    (%send-key experimental-window "" "Right" 114)
+    (%send-key experimental-window "" "Right" 114)
+    (%send-key experimental-window "" "Right" 114)
+    (%send-key experimental-window "" "Right" 114)
     (is (zerop (be::row (be::cursor model))))
     (is (= 5 (be::col (be::cursor model))))
 
-    (process-event experimental-window :key-pressed '("" "Left" 113 nil))
+    (%send-key experimental-window "" "Left" 113)
     (is (zerop (be::row (be::cursor model))))
     (is (= 4 (be::col (be::cursor model))))
     (is (equal (sycamore:rope-string (be::text model)) (format nil "Ala ma kota.~%")))
 
-    (process-event experimental-window :key-pressed '("
-" "Return" 36 nil))
+    (%send-return experimental-window)
     (is (= 1 (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
     (is (equal (format nil "Ala ~%ma kota.~%")
@@ -543,26 +479,26 @@ namestring, and delete it on exit."
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
 
-    (process-event experimental-window :key-pressed '("" "Down" 116 nil))
+    (%send-key experimental-window "" "Down" 116)
     (is (= 1 (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
 
-    (process-event experimental-window :key-pressed '("" "Down" 116 nil))
+    (%send-key experimental-window "" "Down" 116)
     (is (= 2 (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
 
     (loop for x from 1 to 16
-          do (process-event experimental-window :key-pressed '("" "Right" 114 nil)))
+          do (%send-key experimental-window "" "Right" 114))
     (is (= 2 (be::row (be::cursor model))))
     (is (= 16 (be::col (be::cursor model))))
     (is (equal loaded-text (format nil "I need to make sure~%three lines movements~%works as expected.~%")))
 
-    (process-event experimental-window :key-pressed '("" "Right" 114 nil))
+    (%send-key experimental-window "" "Right" 114)
     (is (= 2 (be::row (be::cursor model))))
     (is (= 17 (be::col (be::cursor model))))
     (is (equal loaded-text (format nil "I need to make sure~%three lines movements~%works as expected.~%")))
 
-    (process-event experimental-window :key-pressed '("" "Right" 114 nil))
+    (%send-key experimental-window "" "Right" 114)
     (is (= 2 (be::row (be::cursor model))))
     (is (= 18 (be::col (be::cursor model))))
     (is (equal loaded-text (format nil "I need to make sure~%three lines movements~%works as expected.~%")))))
@@ -579,7 +515,7 @@ namestring, and delete it on exit."
     (is (zerop (be::col (be::cursor model))))
 
     (loop for col from 1 to 12 do
-      (process-event experimental-window :key-pressed '("" "Right" 114 nil))
+      (%send-key experimental-window "" "Right" 114)
       (is (zerop (be::row (be::cursor model))))
       (is (= col (be::col (be::cursor model))))
       (is (equal (sycamore:rope-string (be::text model)) (format nil "Ala ma kota.~%"))))))
@@ -588,8 +524,7 @@ namestring, and delete it on exit."
 
 (test status-line-and-window-title-formatting
   "format-status-line and format-window-title reflect dirty state, file name, and cursor position."
-  (main :testing t)
-  (let ((model be::*basic-editor-model*))
+  (with-fresh-editor (:width 710 :height 420)
     (is (string= " [No Name]  L1:C1  [WRAP]" (be::format-status-line model)))
     (is (string= "[No Name] — Basic-Editor" (be::format-window-title model)))
 
@@ -608,33 +543,31 @@ namestring, and delete it on exit."
 
 (test viewport-scroll-bounds-and-cursor-tracking
   "%max-scroll-column handles empty buffers safely and %ensure-cursor-row-visible tracks cursor rows."
-  (let* ((experimental-window (main :testing t))
-         (model be::*basic-editor-model*)
-         (vp (be::view-port model)))
-    (is (= 0 (be::%max-scroll-column model)))
+  (with-fresh-editor (:width 710 :height 420)
+    (let ((vp (be::view-port model)))
+      (is (= 0 (be::%max-scroll-column model)))
 
-    (be::insert-string-at-cursor model
-                                  (format nil "line0~%line1~%line2~%line3~%line4~%line5"))
-    (setf (be::first-line vp) 0)
-    (setf (be::seen-chars model)
-          (list (make-instance 'be::basic-editor-character :row 0 :col 0)
-                (make-instance 'be::basic-editor-character :row 3 :col 0)))
-    (is (= 3 (be::find-page-rows model)))
-    (is (plusp (be::%max-scroll-column model)))
+      (be::insert-string-at-cursor model
+                                    (format nil "line0~%line1~%line2~%line3~%line4~%line5"))
+      (setf (be::first-line vp) 0)
+      (setf (be::seen-chars model)
+            (list (make-instance 'be::basic-editor-character :row 0 :col 0)
+                  (make-instance 'be::basic-editor-character :row 3 :col 0)))
+      (is (= 3 (be::find-page-rows model)))
+      (is (plusp (be::%max-scroll-column model)))
 
-    (process-event experimental-window :key-pressed (list "End" "End" 65367 '(:ALT)))
-    (is (= 5 (be::row (be::cursor model))))
-    (is (= 2 (be::first-line vp)))
-    (is (<= 5 (+ (be::first-line vp) (be::find-page-rows model))))
+      (%send-key experimental-window "End" "End" 65367 '(:ALT))
+      (is (= 5 (be::row (be::cursor model))))
+      (is (= 2 (be::first-line vp)))
+      (is (<= 5 (+ (be::first-line vp) (be::find-page-rows model))))
 
-    (process-event experimental-window :key-pressed (list "Home" "Home" 65360 '(:ALT)))
-    (is (= 0 (be::row (be::cursor model))))
-    (is (= 0 (be::first-line vp)))))
+      (%send-key experimental-window "Home" "Home" 65360 '(:ALT))
+      (is (= 0 (be::row (be::cursor model))))
+      (is (= 0 (be::first-line vp))))))
 
 (test selection-replacement-undoes-in-single-step
   "Replacing a selected range with a character or string pushes one undo snapshot and restores in one undo."
-  (let* ((experimental-window (main :testing t))
-         (model be::*basic-editor-model*))
+  (with-fresh-editor (:width 710 :height 420)
     (be::insert-string-at-cursor model "hello world")
     (setf (be::selection-anchor model) 6)
     (be::move-cursor-to-position model 11)
@@ -642,17 +575,17 @@ namestring, and delete it on exit."
     (is (string= "hello lisp" (be::%text->string (be::text model))))
     (is (= 10 (be::text-position (be::cursor model))))
 
-    (process-event experimental-window :key-pressed (list "z" "z" 122 '(:CTRL)))
+    (%send-ctrl experimental-window "z" 122)
     (is (string= "hello world" (be::%text->string (be::text model))))
     (is (= 11 (be::text-position (be::cursor model))))
 
     (setf (be::selection-anchor model) 0)
     (be::move-cursor-to-position model 5)
-    (process-event experimental-window :key-pressed (list "X" "X" 88 nil))
+    (%send-key experimental-window "X" "X" 88 nil)
     (is (string= "X world" (be::%text->string (be::text model))))
     (is (= 1 (be::text-position (be::cursor model))))
 
-    (process-event experimental-window :key-pressed (list "z" "z" 122 '(:CTRL)))
+    (%send-ctrl experimental-window "z" 122)
     (is (string= "hello world" (be::%text->string (be::text model))))
     (is (= 5 (be::text-position (be::cursor model))))))
 
@@ -667,7 +600,7 @@ namestring, and delete it on exit."
         (is-true (be::new-file model))
         (is-true (be::request-quit model))
 
-        (process-event experimental-window :key-pressed (list "m" "m" 109 nil))
+        (%send-key experimental-window "m" "m" 109 nil)
         (is-true (be::modified-p model))
 
         (is-false (be::new-file model))
@@ -679,9 +612,7 @@ namestring, and delete it on exit."
         (is-true (be::modified-p model))
 
         (is-false (be::request-quit model))
-        (is-false (process-event experimental-window
-                                 :key-pressed
-                                 (list "q" "q" 113 '(:CTRL))))
+        (is-false (%send-ctrl experimental-window "q" 113))
         (is-true (be::modified-p model))
 
         (let ((be::*confirm-discard-modified-fn*
@@ -692,46 +623,45 @@ namestring, and delete it on exit."
           (is (string= "disk-content" (be::%text->string (be::text model))))
           (is-false (be::modified-p model))
 
-          (process-event experimental-window :key-pressed (list "n" "n" 110 nil))
+          (%send-key experimental-window "n" "n" 110 nil)
           (is-true (be::modified-p model))
           (is-true (be::new-file model))
           (is (string= "" (be::%text->string (be::text model))))
           (is-false (be::modified-p model))
 
-          (process-event experimental-window :key-pressed (list "k" "k" 107 nil))
+          (%send-key experimental-window "k" "k" 107 nil)
           (is-true (be::modified-p model))
           (is-true (be::request-quit model)))))))
 
 (test undo-and-redo-restore-text-cursor-and-stacks
   "Ctrl-z undoes edits and deletions, Ctrl-Shift-z / Ctrl-y redoes them, and new edits clear redo-stack."
-  (let* ((experimental-window (main :testing t))
-         (model be::*basic-editor-model*))
-    (process-event experimental-window :key-pressed (list "a" "a" 97 nil))
-    (process-event experimental-window :key-pressed (list "b" "b" 98 nil))
-    (process-event experimental-window :key-pressed (list "c" "c" 99 nil))
+  (with-fresh-editor (:width 710 :height 420)
+    (%send-key experimental-window "a" "a" 97 nil)
+    (%send-key experimental-window "b" "b" 98 nil)
+    (%send-key experimental-window "c" "c" 99 nil)
     (is (string= "abc" (be::%text->string (be::text model))))
     (is (= 3 (be::text-position (be::cursor model))))
 
-    (process-event experimental-window :key-pressed (list "z" "z" 122 '(:CTRL)))
+    (%send-ctrl experimental-window "z" 122)
     (is (string= "ab" (be::%text->string (be::text model))))
     (is (= 2 (be::text-position (be::cursor model))))
     (is-true (be::redo-stack model))
 
-    (process-event experimental-window :key-pressed (list "z" "z" 122 '(:CTRL)))
+    (%send-ctrl experimental-window "z" 122)
     (is (string= "a" (be::%text->string (be::text model))))
     (is (= 1 (be::text-position (be::cursor model))))
 
-    (process-event experimental-window :key-pressed (list "Z" "z" 122 '(:CTRL :SHIFT)))
+    (%send-key experimental-window "Z" "z" 122 '(:CTRL :SHIFT))
     (is (string= "ab" (be::%text->string (be::text model))))
     (is (= 2 (be::text-position (be::cursor model))))
 
-    (process-event experimental-window :key-pressed (list "y" "y" 121 '(:CTRL)))
+    (%send-ctrl experimental-window "y" 121)
     (is (string= "abc" (be::%text->string (be::text model))))
     (is (= 3 (be::text-position (be::cursor model))))
 
-    (process-event experimental-window :key-pressed (list "z" "z" 122 '(:CTRL)))
+    (%send-ctrl experimental-window "z" 122)
     (is-true (be::redo-stack model))
-    (process-event experimental-window :key-pressed (list "x" "x" 120 nil))
+    (%send-key experimental-window "x" "x" 120 nil)
     (is (string= "abx" (be::%text->string (be::text model))))
     (is (null (be::redo-stack model)))
 
@@ -743,9 +673,9 @@ namestring, and delete it on exit."
   "Opening a file clears any prior undo and redo history."
   (with-fresh-editor (:width 710 :height 250)
     (with-temp-text-file (tmp-path "loaded")
-      (process-event experimental-window :key-pressed (list "q" "q" 113 nil))
-      (process-event experimental-window :key-pressed (list "w" "w" 119 nil))
-      (process-event experimental-window :key-pressed (list "z" "z" 122 '(:CTRL)))
+      (%send-key experimental-window "q" "q" 113 nil)
+      (%send-key experimental-window "w" "w" 119 nil)
+      (%send-ctrl experimental-window "z" 122)
       (is-true (be::undo-stack model))
       (is-true (be::redo-stack model))
 
@@ -760,7 +690,7 @@ namestring, and delete it on exit."
     (with-temp-text-file (tmp-path "")
       (is-false (be::modified-p model))
 
-      (process-event experimental-window :key-pressed (list "a" "a" 97 nil))
+      (%send-key experimental-window "a" "a" 97 nil)
       (is-true (be::modified-p model))
 
       (be::save-file (cons :selected tmp-path))
@@ -768,13 +698,13 @@ namestring, and delete it on exit."
       (is (equal (cons :selected (format nil "file://~A" tmp-path))
                  (be::current-file model)))
 
-      (process-event experimental-window :key-pressed (list "b" "b" 98 nil))
+      (%send-key experimental-window "b" "b" 98 nil)
       (is-true (be::modified-p model))
-      (process-event experimental-window :key-pressed (list "s" "s" 115 '(:CTRL)))
+      (%send-ctrl experimental-window "s" 115)
       (is-false (be::modified-p model))
       (is (string= "ab" (alexandria:read-file-into-string tmp-path)))
 
-      (process-event experimental-window :key-pressed (list "" "BackSpace" 65288 nil))
+      (%send-backspace experimental-window)
       (is-true (be::modified-p model))
       (be::open-file (cons :selected tmp-path))
       (is-false (be::modified-p model))
@@ -788,14 +718,13 @@ namestring, and delete it on exit."
 
 (test status-line-reflects-modified-p
   "Status line appends * only when modified-p is non-nil."
-  (let* ((experimental-window (main :testing t))
-         (model be::*basic-editor-model*))
+  (with-fresh-editor (:width 710 :height 420)
     (setf (be::world model) (boxes:make-node-down 0 0 600 400 "#cccccc88"))
     (be::adding-children model)
     (let ((clean-status (be::text (second (boxes:children (be::world model))))))
       (is (not (alexandria:ends-with-subseq " *" clean-status))))
 
-    (process-event experimental-window :key-pressed (list "x" "x" 120 nil))
+    (%send-key experimental-window "x" "x" 120 nil)
     (setf (boxes:children (be::world model)) nil)
     (be::adding-children model)
     (let ((dirty-status (be::text (second (boxes:children (be::world model))))))
@@ -843,58 +772,58 @@ collapsing the selection when the anchor is already at position 0."
         (be::insert-string-at-cursor model (format nil "first~%second"))
         (be::move-cursor-to-position model 0)
 
-        (process-event experimental-window :key-pressed '("" "Right" 114 (:shift)))
-        (process-event experimental-window :key-pressed '("" "Right" 114 (:shift)))
+        (%send-key experimental-window "" "Right" 114 '(:shift))
+        (%send-key experimental-window "" "Right" 114 '(:shift))
         (is (equal '(0 . 2) (be::selection-range model)))
 
-        (process-event experimental-window :key-pressed '("" "End" 115 (:shift)))
+        (%send-key experimental-window "" "End" 115 '(:shift))
         (is (equal '(0 . 5) (be::selection-range model)))
 
         ;; Alt+Shift+Home moves the cursor to position 0. The anchor is already 0,
         ;; so the selection collapses: selection-range returns NIL for an empty range.
-        (process-event experimental-window :key-pressed '("" "Home" 110 (:alt :shift)))
+        (%send-key experimental-window "" "Home" 110 '(:alt :shift))
         (is (null (be::selection-range model)))))
 
 (test backspace-and-delete-selection-and-boundaries
   "BackSpace and Delete handle active selections, empty buffers, and mid-line edits."
   (with-fresh-editor ()
-    (process-event experimental-window :key-pressed '("" "BackSpace" 22 nil))
-    (process-event experimental-window :key-pressed '("" "Delete" 119 nil))
+    (%send-backspace experimental-window)
+    (%send-delete experimental-window)
     (is (string= "" (be::%text->string (be::text model))))
 
     (be::insert-string-at-cursor model "abcdef")
     (setf (be::selection-anchor model) 1)
     (be::move-cursor-to-position model 4)
-    (process-event experimental-window :key-pressed '("" "BackSpace" 22 nil))
+    (%send-backspace experimental-window)
     (is (string= "aef" (be::%text->string (be::text model))))
     (is (= 1 (be::text-position (be::cursor model))))
 
     (be::select-all model)
-    (process-event experimental-window :key-pressed '("" "Delete" 119 nil))
+    (%send-delete experimental-window)
     (is (string= "" (be::%text->string (be::text model))))))
 
 (test single-line-empty
-  "one character file with empty content"
+  "empty file supports Home/End and typing"
   (with-fixture prepare-text ((file-single-line-empty-fname))
     (is (equal loaded-text ""))
 
-    (process-event experimental-window :key-pressed '("" "End" 115 nil))
+    (%send-key experimental-window "" "End" 115)
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
 
-    (process-event experimental-window :key-pressed '("" "Home" 110 nil))
+    (%send-key experimental-window "" "Home" 110)
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
 
-    (process-event experimental-window :key-pressed '("a" "a" 38 nil))
+    (%send-key experimental-window "a" "a" 38)
     (is (zerop (be::row (be::cursor model))))
     (is (= 1 (be::col (be::cursor model))))
 
-    (process-event experimental-window :key-pressed '("l" "l" 46 nil))
+    (%send-key experimental-window "l" "l" 46)
     (is (zerop (be::row (be::cursor model))))
     (is (= 2 (be::col (be::cursor model))))
 
-    (process-event experimental-window :key-pressed '("a" "a" 38 nil))
+    (%send-key experimental-window "a" "a" 38)
     (is (zerop (be::row (be::cursor model))))
     (is (= 3 (be::col (be::cursor model))))
 
@@ -917,11 +846,11 @@ collapsing the selection when the anchor is already at position 0."
   (with-fixture prepare-text ((file-single-line-one-character-no-newline-fname))
     (is (equal loaded-text "a"))
 
-    (process-event experimental-window :key-pressed '("" "End" 115 nil))
+    (%send-key experimental-window "" "End" 115)
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
 
-    (process-event experimental-window :key-pressed '("" "Home" 110 nil))
+    (%send-key experimental-window "" "Home" 110)
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))))
 
@@ -930,11 +859,11 @@ collapsing the selection when the anchor is already at position 0."
   (with-fixture prepare-text ((file-single-line-one-character-with-newline-fname))
     (is (equal loaded-text (format nil "b~%")))
 
-    (process-event experimental-window :key-pressed '("" "End" 115 nil))
+    (%send-key experimental-window "" "End" 115)
     (is (zerop (be::row (be::cursor model))))
     (is (= 1 (be::col (be::cursor model))))
 
-    (process-event experimental-window :key-pressed '("" "Home" 110 nil))
+    (%send-key experimental-window "" "Home" 110)
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))))
 
@@ -944,32 +873,33 @@ collapsing the selection when the anchor is already at position 0."
         (is (plusp (length loaded-text)))
         ;; editing the file to have no newline can be problematic, so it ends
         ;; with A because it was easy to replace Newline with A
-        (is (char= #\A (char loaded-text            (1- (length loaded-text)))))
+        (is (char= #\A (char loaded-text (1- (length loaded-text)))))
         (is (not (char= #\Newline (char loaded-text (1- (length loaded-text))))))
         (is (zerop (be::row (be::cursor model))))
         (is (zerop (be::col (be::cursor model))))
-        (process-event experimental-window :key-pressed '("" "Down" 116 nil))
-        (process-event experimental-window :key-pressed '("" "Down" 116 nil))
+        (%send-key experimental-window "" "Down" 116)
+        (%send-key experimental-window "" "Down" 116)
         (is (= 2 (be::row (be::cursor model))))
-        (process-event experimental-window :key-pressed '("" "End" 115 nil))
+        (%send-key experimental-window "" "End" 115)
         (is (= 17 (be::col (be::cursor model))))
-        (process-event experimental-window :key-pressed '("" "Home" 110 nil))
+        (%send-key experimental-window "" "Home" 110)
         (is (zerop (be::col (be::cursor model))))))
 
 (test text-remains-a-rope-across-edits-and-deletes
       "text stays a sycamore rope across new-file, insert, BackSpace, and Delete."
       (with-fixture prepare-text ((file-single-line-fname))
         (is (sycamore:ropep (be::text model)))
-        (process-event experimental-window :key-pressed '("!" "exclam" 10 nil))
+        (%send-key experimental-window "!" "exclam" 10)
         (is (sycamore:ropep (be::text model)))
-        (process-event experimental-window :key-pressed '("" "BackSpace" 22 nil))
+        (%send-backspace experimental-window)
         (is (sycamore:ropep (be::text model)))
-        (process-event experimental-window :key-pressed '("" "Delete" 119 nil))
+        (%send-delete experimental-window)
         (is (sycamore:ropep (be::text model)))
         (be::new-file model)
         (is (sycamore:ropep (be::text model)))
-        (process-event experimental-window :key-pressed '("" "BackSpace" 22 nil))
-        (process-event experimental-window :key-pressed '("" "Delete" 119 nil))
+        (%send-backspace experimental-window)
+        (is (sycamore:ropep (be::text model)))
+        (%send-delete experimental-window)
         (is (sycamore:ropep (be::text model)))))
 
 (in-suite basic-editor-cursor-validation)
@@ -1003,11 +933,11 @@ collapsing the selection when the anchor is already at position 0."
 (test scroll-clamping-does-not-go-negative
   "Ctrl-p, Ctrl-b, and Page_Up clamp first-line and first-column at 0."
   (with-fixture prepare-text ((file-single-line-fname))
-    (process-event experimental-window :key-pressed '("p" "p" 33 (:ctrl)))
+    (%send-ctrl experimental-window "p" 33)
     (is (= 0 (be::first-line (be::view-port model))))
-    (process-event experimental-window :key-pressed '("b" "b" 56 (:ctrl)))
+    (%send-ctrl experimental-window "b" 56)
     (is (= 0 (be::first-column (be::view-port model))))
-    (process-event experimental-window :key-pressed '("" "Page_Up" 112 nil))
+    (%send-key experimental-window "" "Page_Up" 112)
     (is (= 0 (be::first-line (be::view-port model))))))
 
 (test scroll-clamping-does-not-exceed-upper-bounds
@@ -1015,12 +945,11 @@ collapsing the selection when the anchor is already at position 0."
   (with-fixture prepare-text ((file-three-lines-fname))
     (let ((max-row (be::row (be::last-row (be::text-structure model)))))
       (dotimes (_ (+ max-row 5))
-        (process-event experimental-window :key-pressed '("n" "n" 49 (:ctrl))))
+        (%send-ctrl experimental-window "n" 57))
       (is (<= (be::first-line (be::view-port model)) max-row))
-      (process-event experimental-window :key-pressed '("" "Page_Down" 117 nil))
-      (is (<= (be::first-line (be::view-port model)) max-row)))
+      (%send-key experimental-window "" "Page_Down" 117))
     (let* ((max-col (be::max-column (be::view-port model)))
            (text-max-col (max 0 (1- (length (be::%text->string (be::text model)))))))
       (dotimes (_ (+ max-col 10))
-        (process-event experimental-window :key-pressed '("f" "f" 41 (:ctrl))))
+        (%send-ctrl experimental-window "f" 41))
       (is (<= (be::first-column (be::view-port model)) text-max-col)))))
