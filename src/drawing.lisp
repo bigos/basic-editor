@@ -196,6 +196,13 @@
                                                         :col nil
                                                         :pos nil)))))))))))
 
+(defun %sync-cursor-row-col-from-layout (model cursor-row-col)
+  (let ((cur (and model (cursor model))))
+    (when (and cur cursor-row-col
+               (or (null (row cur)) (null (col cur))))
+      (setf (row cur) (car cursor-row-col)
+            (col cur) (cdr cursor-row-col)))))
+
 (defun adding-children-viewport (model world)
   (assert (typep model 'basic-editor-model))
   (assert (typep world 'boxes:node))
@@ -212,6 +219,8 @@
          (calculated-characters (calculate-chars model
                                                  (width text-container)
                                                  (height text-container))))
+    (%sync-cursor-row-col-from-layout model
+                                      (getf calculated-characters :cursor-row-col))
     (add-children text-container (getf calculated-characters :chars))
     (add-children text-container (getf calculated-characters :cursor))
 
