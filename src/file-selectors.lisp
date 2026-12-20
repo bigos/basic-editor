@@ -71,8 +71,8 @@
 (defun save-current-file (&optional (model *basic-editor-model*))
   (let ((path (%model-filepath model)))
     (if (and path (plusp (length path)))
-        (save-file (cons :selected path))
-        (file-save-selector))))
+        (save-file (cons :selected path) model)
+        (file-save-selector model))))
 
 (defun cancel-save-file (ddd)
   (warn "Closed save file ~s" ddd))

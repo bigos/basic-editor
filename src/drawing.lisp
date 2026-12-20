@@ -145,8 +145,7 @@
                                                       (<= (car sel) pos)
                                                       (< pos (cdr sel)))
                                                  "#00FFFF")
-                                                ((and (eql cur-row row)
-                                                      (eql cur-col col))
+                                                ((and cur-pos (eql cur-pos pos))
                                                  "red")
                                                 (t "pink"))
                                        :row row
