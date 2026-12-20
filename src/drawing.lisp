@@ -70,146 +70,142 @@
 
 (defun calculate-chars (model width-text-container height-text-container)
   (assert (typep model 'basic-editor-model))
-  (let* ((margin-horizontal 0)
-         (margin-vertical 0)
-         (font-size 18)
-         (text-for-size "pOly()/_")
-         (text-data (text-size text-for-size font-size))
-         (twidth (floor (/ (getf text-data :width)
-                           (length text-for-size))))
-         (theight (getf text-data :height))
-         (bwidth twidth)
-         (bheight theight)
-         (wrap-column (%compute-wrap-column model width-text-container bwidth))
-         (model-text-wrap (model-text-wrap model))
-         (cur (cursor model))
-         (cur-pos (and cur (text-position cur)))
-         (cur-row (and cur (row cur)))
-         (cur-col (and cur (col cur)))
-         (vp (view-port model))
-         (first-col (first-column vp))
-         (first-row (first-line vp))
-         (sel (selection-range model)))
+  (let* ((font-size *editor-font-size*)
+         (margin-horizontal *editor-margin-horizontal*)
+         (margin-vertical *editor-margin-vertical*))
+    (multiple-value-bind (bwidth bheight)
+        (%editor-char-metrics font-size)
+      (let* ((wrap-column (%compute-wrap-column model width-text-container bwidth))
+             (model-text-wrap (model-text-wrap model))
+             (cur (cursor model))
+             (cur-pos (and cur (text-position cur)))
+             (cur-row (and cur (row cur)))
+             (cur-col (and cur (col cur)))
+             (vp (view-port model))
+             (first-col (first-column vp))
+             (first-row (first-line vp))
+             (sel (selection-range model)))
 
-    (setf (wrap-at-column model) wrap-column)
+        (setf (wrap-at-column model) wrap-column)
 
-    (loop for last-relx = nil then relx
-          for last-rely = nil then rely
-          for last-char = nil then c
+        (loop for last-relx = nil then relx
+              for last-rely = nil then rely
+              for last-char = nil then c
 
-          for c across (%text->string (text model))
+              for c across (%text->string (text model))
 
-          for trim-row = 0 then (if (eql last-char #\Newline)
-                                    (1+ trim-row)
-                                    trim-row)
-          for trim-col = 0 then (if (eql last-char #\Newline)
-                                    0
-                                    (1+ trim-col))
-          for row = 0 then (if (or (eql last-char #\Newline)
-                                   (and model-text-wrap
-                                        (>= col wrap-column)))
-                               (1+ row)
-                               row)
-          for col = 0 then (if (or (eql last-char #\Newline)
-                                   (and model-text-wrap
-                                        (>= col wrap-column)))
-                               0
-                               (1+ col))
-          for pos = 0 then (1+ pos)
-          for maxcol = col then (max maxcol col)
-          for relx = (+ margin-horizontal
-                        (ceiling (* (- col first-col) (1+ bwidth))))
-          for rely = (+ margin-vertical
-                        (ceiling (* (- row first-row) (1+ bheight))))
-          for outside = (let ((max-x-coord (+ relx bwidth))
-                              (max-y-coord (+ rely bheight)))
-                          (or (and width-text-container
-                                   (>= max-x-coord (- width-text-container 10)))
-                              (< relx 0)
-                              (and height-text-container
-                                   (>= max-y-coord height-text-container))
-                              (< rely 0)))
-          for max-seen-row = 0 then (if outside
-                                        max-seen-row
-                                        (max row max-seen-row))
-          for max-seen-col = 0 then (if outside
-                                        max-seen-col
-                                        (max col max-seen-col))
+              for trim-row = 0 then (if (eql last-char #\Newline)
+                                        (1+ trim-row)
+                                        trim-row)
+              for trim-col = 0 then (if (eql last-char #\Newline)
+                                        0
+                                        (1+ trim-col))
+              for row = 0 then (if (or (eql last-char #\Newline)
+                                       (and model-text-wrap
+                                            (>= col wrap-column)))
+                                   (1+ row)
+                                   row)
+              for col = 0 then (if (or (eql last-char #\Newline)
+                                       (and model-text-wrap
+                                            (>= col wrap-column)))
+                                   0
+                                   (1+ col))
+              for pos = 0 then (1+ pos)
+              for maxcol = col then (max maxcol col)
+              for relx = (+ margin-horizontal
+                            (ceiling (* (- col first-col) (1+ bwidth))))
+              for rely = (+ margin-vertical
+                            (ceiling (* (- row first-row) (1+ bheight))))
+              for outside = (let ((max-x-coord (+ relx bwidth))
+                                  (max-y-coord (+ rely bheight)))
+                              (or (and width-text-container
+                                       (>= max-x-coord
+                                           (- width-text-container *editor-right-gutter*)))
+                                  (< relx 0)
+                                  (and height-text-container
+                                       (>= max-y-coord height-text-container))
+                                  (< rely 0)))
+              for max-seen-row = 0 then (if outside
+                                            max-seen-row
+                                            (max row max-seen-row))
+              for max-seen-col = 0 then (if outside
+                                            max-seen-col
+                                            (max col max-seen-col))
 
-          unless outside
-            collect (make-instance 'basic-editor-character
-                                   :bchar c
-                                   :font-size font-size
-                                   :coordinates-relative (make-coordinates-relative relx rely)
-                                   :width bwidth
-                                   :height bheight
-                                   :color (cond
-                                            ((and sel
-                                                  (<= (car sel) pos)
-                                                  (< pos (cdr sel)))
-                                             "#00FFFF")
-                                            ((and (eql cur-row row)
-                                                  (eql cur-col col))
-                                             "red")
-                                            (t "pink"))
-                                   :row row
-                                   :col col
-                                   :trim-row trim-row
-                                   :trim-col trim-col
-                                   :pos pos
-                                   :outside outside)
-              into the-chars
-
-          when (eql cur-pos pos)
-            do (setf (row cur) row
-                     (col cur) col)
-            and collect (make-instance 'basic-editor-cursor
-                                       :bchar #\_
+              unless outside
+                collect (make-instance 'basic-editor-character
+                                       :bchar c
                                        :font-size font-size
                                        :coordinates-relative (make-coordinates-relative relx rely)
                                        :width bwidth
                                        :height bheight
-                                       :color "#FFFF8844"
+                                       :color (cond
+                                                ((and sel
+                                                      (<= (car sel) pos)
+                                                      (< pos (cdr sel)))
+                                                 "#00FFFF")
+                                                ((and (eql cur-row row)
+                                                      (eql cur-col col))
+                                                 "red")
+                                                (t "pink"))
                                        :row row
                                        :col col
-                                       :pos pos)
-                  into cursors
+                                       :trim-row trim-row
+                                       :trim-col trim-col
+                                       :pos pos
+                                       :outside outside)
+                  into the-chars
 
-          finally
-             (setf (all-lines-count model) row)
-             (setf (lines vp) (when max-seen-row (1+ max-seen-row)))
-             (setf (max-column vp) maxcol)
-             (setf (seen-chars model) the-chars)
-             (return (list
-                      :chars the-chars
-                      :cursor (or cursors
-                                  (when (and last-relx last-rely)
-                                    (list
-                                     (make-instance 'basic-editor-cursor
-                                                    :bchar #\_
-                                                    :font-size font-size
-                                                    :coordinates-relative
-                                                    (make-coordinates-relative
-                                                     (+ last-relx bwidth)
-                                                     last-rely)
-                                                    :width bwidth
-                                                    :height bheight
-                                                    :color "#FFFF8844"
-                                                    :row nil
-                                                    :col nil
-                                                    :pos nil)))))))))
+              when (eql cur-pos pos)
+                do (setf (row cur) row
+                         (col cur) col)
+                and collect (make-instance 'basic-editor-cursor
+                                           :bchar #\_
+                                           :font-size font-size
+                                           :coordinates-relative (make-coordinates-relative relx rely)
+                                           :width bwidth
+                                           :height bheight
+                                           :color "#FFFF8844"
+                                           :row row
+                                           :col col
+                                           :pos pos)
+                      into cursors
+
+              finally
+                 (setf (all-lines-count model) row)
+                 (setf (lines vp) (when max-seen-row (1+ max-seen-row)))
+                 (setf (max-column vp) maxcol)
+                 (setf (seen-chars model) the-chars)
+                 (return (list
+                          :chars the-chars
+                          :cursor (or cursors
+                                      (when (and last-relx last-rely)
+                                        (list
+                                         (make-instance 'basic-editor-cursor
+                                                        :bchar #\_
+                                                        :font-size font-size
+                                                        :coordinates-relative
+                                                        (make-coordinates-relative
+                                                         (+ last-relx bwidth)
+                                                         last-rely)
+                                                        :width bwidth
+                                                        :height bheight
+                                                        :color "#FFFF8844"
+                                                        :row nil
+                                                        :col nil
+                                                        :pos nil)))))))))))
 
 (defun adding-children-viewport (model world)
   (assert (typep model 'basic-editor-model))
   (assert (typep world 'boxes:node))
   (let* ((world-w (or (width world) 400))
          (world-h (or (height world) 200))
-         (status-h 30)
-         (bottom-margin 0)
-         (view-h (max 20 (- world-h status-h bottom-margin)))
-         (text-container (make-node 20
-                                    340
-                                    (max 20 (- world-w 40))
+         (content-w (%editor-content-width world-w))
+         (view-h (max *editor-min-viewport-size*
+                      (- world-h *editor-status-height* *editor-bottom-margin*)))
+         (text-container (make-node *editor-horizontal-padding*
+                                    *editor-viewport-y*
+                                    content-w
                                     view-h
                                     "yellow"))
          (calculated-characters (calculate-chars model
@@ -218,7 +214,11 @@
     (add-children text-container (getf calculated-characters :chars))
     (add-children text-container (getf calculated-characters :cursor))
 
-    (let ((viewport-row (make-node-right 20 340 (max 20 (- world-w 40)) view-h "black")))
+    (let ((viewport-row (make-node-right *editor-horizontal-padding*
+                                         *editor-viewport-y*
+                                         content-w
+                                         view-h
+                                         "black")))
       (add-children viewport-row
                     (list text-container))
       viewport-row)))
@@ -242,7 +242,8 @@
 (defun adding-children (model)
   (assert (typep model 'basic-editor-model))
   (let* ((world (world model))
-         (content-w (max 20 (- (or (width world) 400) 40))))
+         (content-w (%editor-content-width (and world (width world))))
+         (status-x (floor (/ *editor-horizontal-padding* 4))))
     (multiple-value-bind (line col total-lines)
         (%logical-line-col-and-count model)
       (add-children world
@@ -250,9 +251,11 @@
                      (adding-children-viewport model world)
 
                      (make-instance 'node-text
-                                    :coordinates-relative (make-coordinates-relative 10 50)
+                                    :coordinates-relative (make-coordinates-relative
+                                                           status-x
+                                                           *editor-status-y*)
                                     :width content-w
-                                    :height 30
+                                    :height *editor-status-height*
                                     :color "white"
                                     :wrap 'truncate
                                     :text (format nil
