@@ -48,13 +48,12 @@
 (defun cancel-open-file (ddd)
   (warn "Closed open file ~s" ddd))
 
-(defun save-file (current-file-pair)
+(defun save-file (current-file-pair &optional (model *basic-editor-model*))
   (ecase (car current-file-pair)
     (:cancelled
      nil)
     (:selected
-     (let* ((model *basic-editor-model*)
-            (clean-filepath (extract-filepath current-file-pair))
+     (let* ((clean-filepath (extract-filepath current-file-pair))
             (existing-path (%model-filepath model)))
        (if (string= clean-filepath (or existing-path ""))
            (warn "going to save ~S" clean-filepath)
