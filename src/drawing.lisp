@@ -203,6 +203,13 @@
       (setf (row cur) (car cursor-row-col)
             (col cur) (cdr cursor-row-col)))))
 
+(defun %sync-cursor-row-col-from-layout (model cursor-row-col)
+  (let ((cur (and model (cursor model))))
+    (when (and cur cursor-row-col
+               (or (null (row cur)) (null (col cur))))
+      (setf (row cur) (car cursor-row-col)
+            (col cur) (cdr cursor-row-col)))))
+
 (defun adding-children-viewport (model world)
   (assert (typep model 'basic-editor-model))
   (assert (typep world 'boxes:node))
