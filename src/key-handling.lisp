@@ -69,13 +69,16 @@
 (defun %visible-cols-estimate (model)
   (let* ((vp (and model (view-port model)))
          (container (and model (the-container model)))
-         (w (or (and container (boxes:width container))
-                (and vp (car (size vp)))
-                400)))
+         (raw-w (or (and container (boxes:width container))
+                    (and vp (car (size vp)))
+                    400))
+         (content-w (if container
+                        (max 1 (- raw-w *editor-right-gutter*))
+                        (%editor-content-width raw-w))))
     (multiple-value-bind (bwidth _bheight)
         (%editor-char-metrics)
       (declare (ignore _bheight))
-      (max 1 (floor (/ (%editor-content-width w) (max 1 (1+ bwidth))))))))
+      (max 1 (floor content-w (max 1 (1+ bwidth)))))))
 
 (defun %max-scroll-column (model)
   (let* ((ts (and model (text-structure model)))
@@ -109,7 +112,7 @@
     (%ensure-cursor-row-visible model vp)
     (let* ((cur-col (max 0 (or (col (cursor model)) 0)))
            (fc (or (first-column vp) 0))
-           (vis (max 1 (1- (%visible-cols-estimate model)))))
+           (vis (max 1 (%visible-cols-estimate model))))
       (cond
         ((< cur-col fc)
          (setf (first-column vp) cur-col))
@@ -205,7 +208,15 @@
 
         ((match-key "w" '(:ALT))
          (format t "keyboard selected wrap toggle~%")
-         (wrap-toggle model))
+         (wrap-toggle model)
+         (when vp
+           (setf (first-column vp) 0))
+         (reload-text-structure model)
+         (let ((pos (and (cursor model) (text-position (cursor model)))))
+           (when pos
+             (move-cursor-to-position model pos)))
+         (%ensure-cursor-visible model vp)
+         (%refresh-view-after-scroll model))
 
         ((match-key "Home" '(:ALT))
          (format t "keyboard selected Alt Home~%")
