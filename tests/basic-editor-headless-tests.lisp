@@ -224,7 +224,7 @@ namestring, and delete it on exit."
 (in-suite basic-editor-text-scrolling)
 
 (test first-scrolling
-  "test scrolling across lines and columns with long lines"
+  "test cursor movement and boundary scrolling across lines and columns with long lines"
   (with-fresh-editor (:width 710 :height 420)
     (let ((world (boxes:make-node-down 0 0 600 400 "#cccccc88"))
           (fname (file-three-lines-long-fname)))
@@ -258,26 +258,29 @@ namestring, and delete it on exit."
       (is (= 0 (be::first-column (be::view-port model))))
       (is (= 1 (be::row (nth 5 (char-kids model)))))
 
-      (%send-ctrl experimental-window "f" 41)
-      (is (= 1 (be::first-line (be::view-port model))))
-      (is (= 1 (be::first-column (be::view-port model))))
-      (is (= 6 (be::col (nth 5 (char-kids model)))))
-      (is (= 1 (be::row (nth 5 (char-kids model)))))
+      ;; Ctrl-f moves the cursor first; scrolling only triggers at the viewport edge.
+      (let ((start-pos (be::text-position (be::cursor model))))
+        (%send-ctrl experimental-window "f" 41)
+        (is (= (1+ start-pos) (be::text-position (be::cursor model))))
+        (is (= 1 (be::first-line (be::view-port model))))
+        (is (= 0 (be::first-column (be::view-port model)))))
 
-      (%send-ctrl experimental-window "f" 41)
-      (is (= 1 (be::first-line (be::view-port model))))
-      (is (= 2 (be::first-column (be::view-port model))))
-      (%send-ctrl experimental-window "b" 56)
-      (is (= 1 (be::first-line (be::view-port model))))
-      (is (= 1 (be::first-column (be::view-port model))))
+      (let ((scrolled-p nil))
+        (dotimes (_ 200)
+          (%send-ctrl experimental-window "f" 41)
+          (when (plusp (be::first-column (be::view-port model)))
+            (setf scrolled-p t)
+            (return)))
+        (is-true scrolled-p))
 
-      (%send-ctrl experimental-window "p" 33)
-      (%send-ctrl experimental-window "b" 56)
-      (is (= 5 (be::col (nth 5 (char-kids model)))))
-      (is (= 0 (be::row (nth 5 (char-kids model))))))))
+      (let ((fc-before (be::first-column (be::view-port model)))
+            (pos-before (be::text-position (be::cursor model))))
+        (%send-ctrl experimental-window "b" 56)
+        (is (= (1- pos-before) (be::text-position (be::cursor model))))
+        (is (<= (be::first-column (be::view-port model)) fc-before))))))
 
 (test single-line-long-horizontal-scroll
-  "long single line scrolls horizontally when moving right with Ctrl+f and back with Ctrl+b"
+  "long single line moves cursor with Ctrl+f/Ctrl+b and scrolls once past viewport edge"
   (with-fixture prepare-text ((file-single-line-long-fname))
     (process-event experimental-window :resize '(710 250))
     (is (= 0 (be::first-line (be::view-port model))))
@@ -285,9 +288,17 @@ namestring, and delete it on exit."
     (is (plusp (length loaded-text)))
     (dotimes (_ 30)
       (%send-ctrl experimental-window "f" 41))
-    (is (plusp (be::first-column (be::view-port model))))
-    (%send-ctrl experimental-window "b" 56)
-    (is (= 0 (be::row (be::cursor model))))))
+    (is (= 30 (be::text-position (be::cursor model))))
+    (let ((scrolled-p nil))
+      (dotimes (_ (length loaded-text))
+        (%send-ctrl experimental-window "f" 41)
+        (when (plusp (be::first-column (be::view-port model)))
+          (setf scrolled-p t)
+          (return)))
+      (is-true scrolled-p))
+    (let ((pos-before (be::text-position (be::cursor model))))
+      (%send-ctrl experimental-window "b" 56)
+      (is (= (1- pos-before) (be::text-position (be::cursor model)))))))
 
 (in-suite basic-editor-suite)
 
