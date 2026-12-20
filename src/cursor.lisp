@@ -116,28 +116,24 @@
                               (max (home next-row)
                                    (min (%row-last-index-pos next-row)
                                         (+ column (home next-row))))))))
-
 (defmethod move-cursor-home ((model basic-editor-model))
-  (let ((cur-row (current-row (text-structure model) (cursor model))))
-    (when cur-row
-      (move-cursor-to-position model (home cur-row)))))
+  (let* ((text (%text->string (text model)))
+         (pos (max 0 (min (or (text-position (cursor model)) 0)
+                          (length text))))
+         (prev-nl (and (plusp pos)
+                       (position #\Newline text :end pos :from-end t)))
+         (line-start (if prev-nl (1+ prev-nl) 0)))
+    (move-cursor-to-position model line-start)))
 
 (defmethod move-cursor-end ((model basic-editor-model) ignored)
   (declare (ignore ignored))
-  (let* ((ts (text-structure model))
-         (cur-row (current-row ts (cursor model))))
-    (when cur-row
-      (let* ((text (%text->string (text model)))
-             (row-end (end cur-row))
-             (before-newline-p (ends-with-newline cur-row)))
-        ;; With the updated %find-row-for-position, moving to ROW-END at a
-        ;; wrap boundary resolves to (row, wrap-col) on CUR-ROW. At a logical
-        ;; boundary it resolves to the next row's col 0, so back off to the
-        ;; newline position.
-        (move-cursor-to-position model
-                                 (if before-newline-p
-                                     (1- row-end)
-                                     row-end))))))
+  (let* ((text (%text->string (text model)))
+         (len (length text))
+         (pos (max 0 (min (or (text-position (cursor model)) 0)
+                          len)))
+         (next-nl (position #\Newline text :start pos))
+         (line-end (or next-nl len)))
+    (move-cursor-to-position model line-end)))
 
 (defmethod move-cursor-first-line-home ((model basic-editor-model))
   (move-cursor-to-position model 0))
