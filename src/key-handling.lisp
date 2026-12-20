@@ -222,12 +222,12 @@
         ((match-key "w" '(:ALT))
          (format t "keyboard selected wrap toggle~%")
          (wrap-toggle model)
-         (when vp
-           (setf (first-column vp) 0))
          (reload-text-structure model)
          (let ((pos (and (cursor model) (text-position (cursor model)))))
            (when pos
              (move-cursor-to-position model pos)))
+         (when vp
+           (%clamp-first-column-for-mode model vp))
          (%ensure-cursor-visible model vp)
          (%refresh-view-after-scroll model))
 
