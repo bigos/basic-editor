@@ -36,14 +36,11 @@
   (declare (ignore model))
   (flet ((note-pos (pos)
            (when (and pos (car pos) (cdr pos))
-             (let* ((mx (car pos))
-                    (my (cdr pos))
-                    ;; Matches render-mouse polygon span (+50 x, +50 y, +6..+15 offsets)
-                    (rect (list :x (- mx 4)
-                                :y (- my 4)
-                                :w 74
-                                :h 74)))
-               (gui-window:note-damage lisp-window rect)))))
+             (multiple-value-bind (x y w h)
+                 (%mouse-overlay-bounds (car pos) (cdr pos))
+               (gui-window:note-damage
+                lisp-window
+                (list :x x :y y :w w :h h))))))
     (note-pos prev-mouse-pos)
     (note-pos new-mouse-pos)))
 
@@ -57,13 +54,16 @@
                (boxes:coordinates-absolute container)
                (boxes:width container)
                (boxes:height container))
-      ;; Include status line band above viewport (y ~ 50..80 in draw-window)
-      (gui-window:note-damage
-       lisp-window
-       (list :x (boxes:x (boxes:coordinates-absolute container))
-             :y 48
-             :w (boxes:width container)
-             :h 36)))))
+      ;; Include status line band above viewport using shared status geometry
+      (let* ((pad 2)
+             (band-y (- *editor-status-y* pad))
+             (band-h (+ *editor-status-height* (* 2 pad))))
+        (gui-window:note-damage
+         lisp-window
+         (list :x (boxes:x (boxes:coordinates-absolute container))
+               :y band-y
+               :w (boxes:width container)
+               :h band-h))))))
 
 (defun %find-character-under-mouse (model)
   (let ((container (the-container model)))
@@ -197,17 +197,14 @@
          (setf (width lisp-window) w
                (height lisp-window) h)
          (when (and model (world model))
-           (let* ((font-size 18)
-                  (text-for-size "pOly()/_")
-                  (text-data (text-size text-for-size font-size))
-                  (bwidth (floor (/ (getf text-data :width)
-                                    (length text-for-size))))
-                  ;; The viewport's text container will be (max 20 (- w 40)) wide.
-                  (container-width (max 20 (- w 40))))
-             (when (plusp bwidth)
-               (setf (wrap-at-column model)
-                     (%compute-wrap-column model container-width bwidth))
-               (reload-text-structure model))))
+           (multiple-value-bind (bwidth bheight)
+               (%editor-char-metrics)
+             (declare (ignore bheight))
+             (let ((container-width (%editor-content-width w)))
+               (when (plusp bwidth)
+                 (setf (wrap-at-column model)
+                       (%compute-wrap-column model container-width bwidth))
+                 (reload-text-structure model)))))
          (%note-editor-full-damage lisp-window model)))
       (:key-pressed
        (destructuring-bind ((entered key-name key-code mods)) args
