@@ -411,7 +411,7 @@ namestring, and delete it on exit."
     (is (zerop (be::col (be::cursor model))))))
 
 (test home-end-follow-visual-rows-when-wrapped
-  "Home and End move to the boundaries of the current visual row, including its end caret position."
+  "Home and End move to the start of the first wrapped row and end of the last wrapped row of the logical line."
   (with-fresh-editor ()
     (setf (be::text model) (sy:rope (format nil "abcdefghij~%xyz"))
           (be::text-wrap model) :wrap
@@ -419,14 +419,14 @@ namestring, and delete it on exit."
     (be::reload-text-structure model)
     (be::move-cursor-to-position model 2)
     (%send-key experimental-window "" "End" 115)
-    (is (= 5 (be::text-position (be::cursor model))))
+    (is (= 10 (be::text-position (be::cursor model))))
     (is (= 1 (be::row (be::cursor model))))
-    (is (zerop (be::col (be::cursor model))))
+    (is (= 5 (be::col (be::cursor model))))
 
     (be::move-cursor-to-position model 8)
     (%send-key experimental-window "" "Home" 110)
-    (is (= 5 (be::text-position (be::cursor model))))
-    (is (= 1 (be::row (be::cursor model))))
+    (is (= 0 (be::text-position (be::cursor model))))
+    (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))
 
     (be::move-cursor-to-position model 11)
