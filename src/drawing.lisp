@@ -158,42 +158,55 @@
 
               when (eql cur-pos pos)
                 do (setf resolved-cursor-rc (cons row col))
-                and collect (make-instance 'basic-editor-cursor
-                                           :bchar #\_
-                                           :font-size font-size
-                                           :coordinates-relative (make-coordinates-relative relx rely)
-                                           :width bwidth
-                                           :height bheight
-                                           :color "#FFFF8844"
-                                           :row row
-                                           :col col
-                                           :pos pos)
-                      into cursors
+
+              when (and (eql cur-pos pos) (not outside))
+                collect (make-instance 'basic-editor-cursor
+                                       :bchar #\_
+                                       :font-size font-size
+                                       :coordinates-relative (make-coordinates-relative relx rely)
+                                       :width bwidth
+                                       :height bheight
+                                       :color "#FFFF8844"
+                                       :row row
+                                       :col col
+                                       :pos pos)
+                  into cursors
 
               finally
                  (setf (all-lines-count model) row)
                  (setf (lines vp) (when max-seen-row (1+ max-seen-row)))
                  (setf (max-column vp) maxcol)
                  (setf (seen-chars model) the-chars)
-                 (return (list
-                          :chars the-chars
-                          :cursor-row-col resolved-cursor-rc
-                          :cursor (or cursors
-                                      (when (and last-relx last-rely)
-                                        (list
-                                         (make-instance 'basic-editor-cursor
-                                                        :bchar #\_
-                                                        :font-size font-size
-                                                        :coordinates-relative
-                                                        (make-coordinates-relative
-                                                         (+ last-relx bwidth)
-                                                         last-rely)
-                                                        :width bwidth
-                                                        :height bheight
-                                                        :color "#FFFF8844"
-                                                        :row nil
-                                                        :col nil
-                                                        :pos nil)))))))))))
+                 (let ((fallback-x (and last-relx (+ last-relx bwidth)))
+                       (fallback-outside
+                         (or (null last-relx)
+                             (null last-rely)
+                             (< (+ last-relx bwidth) 0)
+                             (< last-rely 0)
+                             (and width-text-container
+                                  (>= (+ last-relx bwidth bwidth)
+                                      (- width-text-container *editor-right-gutter*)))
+                             (and height-text-container
+                                  (>= (+ last-rely bheight) height-text-container)))))
+                   (return (list
+                            :chars the-chars
+                            :cursor-row-col resolved-cursor-rc
+                            :cursor (or cursors
+                                        (unless fallback-outside
+                                          (list
+                                           (make-instance 'basic-editor-cursor
+                                                          :bchar #\_
+                                                          :font-size font-size
+                                                          :coordinates-relative
+                                                          (make-coordinates-relative
+                                                           fallback-x
+                                                           last-rely)
+                                                          :width bwidth
+                                                          :height bheight
+                                                          :color "#FFFF8844"
+                                                          :row nil
+                                                          :col nil
+                                                          :pos nil))))))))))))
 
 (defun %sync-cursor-row-col-from-layout (model cursor-row-col)
   (let ((cur (and model (cursor model))))
