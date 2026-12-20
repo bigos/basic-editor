@@ -74,7 +74,6 @@
          (<= 0 col (max-col target-row)))))
 
 (defmethod move-cursor-to ((model basic-editor-model) row col)
-  (warn "clicked to move cursor to ~S ~S" row col)
   (let ((target-row (nth-row (text-structure model) row)))
     (when target-row
       (move-cursor-to-position model (+ col (home target-row))))))
@@ -119,7 +118,16 @@
   (declare (ignore ignored))
   (let ((cur-row (current-row (text-structure model) (cursor model))))
     (when cur-row
-      (move-cursor-to-position model (%row-last-index-pos cur-row)))))
+      (let* ((text (%text->string (text model)))
+             (row-end (end cur-row))
+             (before-newline-p
+               (and (> row-end (home cur-row))
+                    (<= row-end (length text))
+                    (char= #\Newline (char text (1- row-end))))))
+        (move-cursor-to-position model
+                                 (if before-newline-p
+                                     (1- row-end)
+                                     row-end))))))
 
 (defmethod move-cursor-first-line-home ((model basic-editor-model))
   (move-cursor-to-position model 0))

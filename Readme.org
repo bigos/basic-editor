@@ -101,9 +101,6 @@ and does not need a GTK display.
 
 * Known limitations
 
-- The viewport's vertical placement is hard-coded in =drawing.lisp=; resizing
-  the window repositions the status band but not the text area to fill the
-  window.
 - There is no horizontal scroll-follow: moving the caret right on a long line
   does not scroll =first-column= automatically (Ctrl-f scrolls manually).
 - Tab characters are drawn as ordinary one-character glyphs, not expanded to

@@ -410,6 +410,31 @@ namestring, and delete it on exit."
     (is (zerop (be::row (be::cursor model))))
     (is (zerop (be::col (be::cursor model))))))
 
+(test home-end-follow-visual-rows-when-wrapped
+  "Home and End move to the boundaries of the current visual row, including its end caret position."
+  (with-fresh-editor ()
+    (setf (be::text model) (sy:rope (format nil "abcdefghij~%xyz"))
+          (be::text-wrap model) :wrap
+          (be::wrap-at-column model) 5)
+    (be::reload-text-structure model)
+    (be::move-cursor-to-position model 2)
+    (%send-key experimental-window "" "End" 115)
+    (is (= 5 (be::text-position (be::cursor model))))
+    (is (= 1 (be::row (be::cursor model))))
+    (is (zerop (be::col (be::cursor model))))
+
+    (be::move-cursor-to-position model 8)
+    (%send-key experimental-window "" "Home" 110)
+    (is (= 5 (be::text-position (be::cursor model))))
+    (is (= 1 (be::row (be::cursor model))))
+    (is (zerop (be::col (be::cursor model))))
+
+    (be::move-cursor-to-position model 11)
+    (%send-key experimental-window "" "End" 115)
+    (is (= 14 (be::text-position (be::cursor model))))
+    (is (= 2 (be::row (be::cursor model))))
+    (is (= 3 (be::col (be::cursor model))))))
+
 (test single-line-moving-left3
   "single line moving left with End, Left, Return, and Home"
   (with-fixture prepare-text ((file-single-line-fname))
@@ -699,7 +724,10 @@ namestring, and delete it on exit."
       (be::open-file (cons :selected tmp-path))
       (is (string= "loaded" (be::%text->string (be::text model))))
       (is (null (be::undo-stack model)))
-      (is (null (be::redo-stack model))))))
+      (is (null (be::redo-stack model)))
+      (is (= 0 (be::text-position (be::cursor model))))
+      (is (= 0 (be::first-line (be::view-port model))))
+      (is (= 0 (be::first-column (be::view-port model)))))))
 
 (test modified-p-tracks-edits-and-resets-on-save-open-new
   "modified-p starts NIL, becomes T on buffer edits, and clears on save, open, and new-file."
@@ -865,7 +893,8 @@ collapsing the selection when the anchor is already at position 0."
 
     (%send-key experimental-window "" "End" 115)
     (is (zerop (be::row (be::cursor model))))
-    (is (zerop (be::col (be::cursor model))))
+    (is (= 1 (be::col (be::cursor model))))
+    (is (= 1 (be::text-position (be::cursor model))))
 
     (%send-key experimental-window "" "Home" 110)
     (is (zerop (be::row (be::cursor model))))
@@ -898,7 +927,7 @@ collapsing the selection when the anchor is already at position 0."
         (%send-key experimental-window "" "Down" 116)
         (is (= 2 (be::row (be::cursor model))))
         (%send-key experimental-window "" "End" 115)
-        (is (= 17 (be::col (be::cursor model))))
+        (is (= 18 (be::col (be::cursor model))))
         (%send-key experimental-window "" "Home" 110)
         (is (zerop (be::col (be::cursor model))))))
 

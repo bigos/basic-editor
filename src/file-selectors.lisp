@@ -43,7 +43,11 @@
              (setf (modified-p model) nil
                    (undo-stack model) nil
                    (redo-stack model) nil)
-             (reload-text-structure model))
+             (reload-text-structure model)
+             (move-cursor-to-position model 0)
+             (when (view-port model)
+               (setf (first-line (view-port model)) 0
+                     (first-column (view-port model)) 0)))
            t))))))
 
 (defun cancel-open-file (ddd)

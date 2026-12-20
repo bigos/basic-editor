@@ -5,24 +5,7 @@
 ;;; key handling ===============================================================
 
 (defun key-handling-f1-help ()
-  (warn "------------ F1 Help --------------------")
-  (warn "F1 = help")
-  (warn "Ctrl Shift D = interactive debugger")
-  (warn "F7 = stats")
-  (warn "F8 = debug")
-  (warn "F9 = examine model")
-  (warn "Alt-n = new file")
-  (warn "Alt-f = open file")
-  (warn "Alt-s = save file")
-  (warn "Alt-a = about")
-  (warn "Alt-w = toggle wrap/trim")
-  (warn "Alt-Home = move cursor to first row Home")
-  (warn "Alt-End = move cursor to last row End")
-  (warn "Ctrl-p = previous line")
-  (warn "Ctrl-n = next line")
-  (warn "Ctrl-b = backwards character")
-  (warn "Ctrl-f = forwards character")
-  (warn "-----------------------------------------"))
+  nil)
 
 (defparameter *log-key-presses* nil
   "When non-nil, append key press events to /tmp/basic-editor-log-key-presses.txt.")

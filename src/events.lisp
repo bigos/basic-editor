@@ -56,7 +56,13 @@
                (boxes:height container))
       ;; Include status line band above viewport using shared status geometry
       (let* ((pad 2)
-             (band-y (- *editor-status-y* pad))
+             (world-height (and model (world model) (boxes:height (world model))))
+             (band-y (max 0 (- (or world-height
+                                   (and lisp-window
+                                        (cdr (gui-window:dimensions lisp-window)))
+                                   400)
+                               *editor-status-height*
+                               pad)))
              (band-h (+ *editor-status-height* (* 2 pad))))
         (gui-window:note-damage
          lisp-window
@@ -95,6 +101,20 @@
       ((equalp action "save-as")
        (format t "menu selected save-as~%")
        (file-save-selector))
+      ((equalp action "save")
+       (format t "menu selected save~%")
+       (save-current-file model)
+       (%note-editor-full-damage lisp-window model))
+      ((equalp action "undo")
+       (format t "menu selected undo~%")
+       (undo-edit model)
+       (%ensure-cursor-visible model)
+       (%note-editor-full-damage lisp-window model))
+      ((equalp action "redo")
+       (format t "menu selected redo~%")
+       (redo-edit model)
+       (%ensure-cursor-visible model)
+       (%note-editor-full-damage lisp-window model))
       ((equalp action "cut")
        (format t "menu selected cut~%")
        (cut-selection model)
@@ -170,7 +190,8 @@
          (let ((char-child-found (and model (%find-character-under-mouse model))))
            (if char-child-found
                (progn
-                 (clear-selection model)
+                 (when (eql button 1)
+                   (clear-selection model))
                  (%move-cursor-to-char-node model char-child-found)
                  (when (eql button 1)
                    (ensure-selection-anchor model))
@@ -178,12 +199,8 @@
                (%note-editor-full-damage lisp-window model)))))
       (:released
        (destructuring-bind ((button x y)) args
-         (gui-app:mouse-button-released button)
-         ;; FIX: use mouse-buttons (list of held buttons) instead of removed mouse-button
-         (warn "mouse state released ~S ~S"
-               (when gui-app:*lisp-app*
-                 (gui-app:mouse-buttons gui-app:*lisp-app*))
-               (list button x y))))
+         (declare (ignore x y))
+         (gui-app:mouse-button-released button)))
       (:scroll
        nil)
       (:resize

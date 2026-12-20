@@ -122,6 +122,10 @@
     (clear-selection model)
     (setf (text model) (sy:rope ""))
     (reload-text-structure model)
+    (move-cursor-to-position model 0)
+    (when (and model (view-port model))
+      (setf (first-line (view-port model)) 0
+            (first-column (view-port model)) 0))
     (setf (current-file model) nil
           (modified-p model) nil
           (undo-stack model) nil
@@ -287,6 +291,7 @@ line. HOME is the offset of a row's first char; END is one past its last char
        (gui-menu:build-items
         (gui-menu:prepare-item-simple lisp-window app menu "New" "new")
         (gui-menu:prepare-item-simple lisp-window app menu "Open" "open")
+        (gui-menu:prepare-item-simple lisp-window app menu "Save" "save")
         (gui-menu:prepare-item-simple lisp-window app menu "Save As" "save-as")))
       (gui-menu:prepare-section
        nil
@@ -297,6 +302,8 @@ line. HOME is the offset of a row's first char; END is one past its last char
       (gui-menu:prepare-section
        nil
        (gui-menu:build-items
+        (gui-menu:prepare-item-simple lisp-window app menu "Undo" "undo")
+        (gui-menu:prepare-item-simple lisp-window app menu "Redo" "redo")
         (gui-menu:prepare-item-simple lisp-window app menu "Cut" "cut")
         (gui-menu:prepare-item-simple lisp-window app menu "Copy" "copy")
         (gui-menu:prepare-item-simple lisp-window app menu "Paste" "paste"))))
@@ -433,7 +440,7 @@ insertion with a single undo snapshot and a single text-structure reload."
 (defmethod insert-character-at-cursor ((model basic-editor-model) entered key-name)
   (when (and model (cursor model))
     (let* ((sel (selection-range model))
-           (entered-key (if (equal key-name "Return")
+           (entered-key (if (member key-name '("Return" "Enter") :test #'equal)
                             (format nil "~%")
                             entered)))
       (%splice-text-at-edit model

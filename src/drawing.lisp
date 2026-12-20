@@ -10,7 +10,7 @@
 (defparameter *editor-horizontal-padding* 40) ; 20px left + 20px right
 (defparameter *editor-status-height* 30)
 (defparameter *editor-status-y* 50)
-(defparameter *editor-viewport-y* 340)
+(defparameter *editor-viewport-y* 0)
 (defparameter *editor-bottom-margin* 0)
 (defparameter *editor-min-viewport-size* 20)
 (defparameter *editor-last-char-width* 10)
@@ -299,7 +299,9 @@
   (assert (typep model 'basic-editor-model))
   (let* ((world (world model))
          (content-w (%editor-content-width (and world (width world))))
-         (status-x (floor (/ *editor-horizontal-padding* 4))))
+         (status-x (floor (/ *editor-horizontal-padding* 4)))
+         (status-y (max 0 (- (or (and world (height world)) 400)
+                              *editor-status-height*))))
     (multiple-value-bind (line col total-lines)
         (%logical-line-col-and-count model)
       (add-children world
@@ -309,16 +311,20 @@
                      (make-instance 'node-text
                                     :coordinates-relative (make-coordinates-relative
                                                            status-x
-                                                           *editor-status-y*)
+                                                           status-y)
                                     :width content-w
                                     :height *editor-status-height*
                                     :color "white"
                                     :wrap 'truncate
                                     :text (format nil
-                                                  "Line ~D, column ~D - ~D lines~A"
+                                                  "~A  Line ~D, column ~D - ~D lines~A~A"
+                                                  (%status-filename model)
                                                   line
                                                   col
                                                   total-lines
+                                                  (if (eq (text-wrap model) :wrap)
+                                                      " [wrap]"
+                                                      " [trim]")
                                                   (if (modified-p model) " *" ""))))))))
 
 (defmethod draw-window ((window basic-editor-window))
