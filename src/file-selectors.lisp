@@ -23,13 +23,12 @@
           (extract-filepath cf)
           (%uri-or-path->filepath cf)))))
 
-(defun open-file (current-file-pair)
+(defun open-file (current-file-pair &optional (model *basic-editor-model*))
   (ecase (car current-file-pair)
     (:cancelled
      nil)
     (:selected
-     (let* ((model *basic-editor-model*)
-            (clean-filepath (extract-filepath current-file-pair)))
+     (let ((clean-filepath (extract-filepath current-file-pair)))
        (when (or (null model)
                  (not (modified-p model))
                  (%confirm-discard-modified
