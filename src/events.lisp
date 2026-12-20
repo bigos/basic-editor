@@ -124,6 +124,24 @@
         (max 1 (- cols-in-container margin-cols)))
       80))
 
+(defun %log-hit-test (event button x y char-child)
+  (let* ((abs-coords (and char-child (boxes:coordinates-absolute char-child)))
+         (rel-coords (and char-child (boxes:coordinates-relative char-child))))
+    (warn "~A mouse=(~S ~S) button=~S -> char=~S pos=~S rc=(~S ~S) rel=(~S ~S) abs=(~S ~S) wh=(~S ~S)"
+          event
+          x y
+          button
+          char-child
+          (and char-child (pos char-child))
+          (and char-child (row char-child))
+          (and char-child (col char-child))
+          (and rel-coords (boxes:x rel-coords))
+          (and rel-coords (boxes:y rel-coords))
+          (and abs-coords (boxes:x abs-coords))
+          (and abs-coords (boxes:y abs-coords))
+          (and char-child (boxes:width char-child))
+          (and char-child (boxes:height char-child)))))
+
 (defmethod process-event ((lisp-window basic-editor-window) event &rest args)
   (let ((model *basic-editor-model*))
     (case event
@@ -141,10 +159,12 @@
                       (member 1 (gui-app:mouse-buttons gui-app:*lisp-app*))
                       (selection-anchor model))
              (let ((char-child-found (%find-character-under-mouse model)))
-               (when (and char-child-found (pos char-child-found))
-                 (move-cursor-to model
-                                 (row char-child-found)
-                                 (col char-child-found))
+               (when char-child-found
+                 (if (pos char-child-found)
+                     (move-cursor-to-position model (pos char-child-found))
+                     (move-cursor-to model
+                                     (row char-child-found)
+                                     (col char-child-found)))
                  (%note-editor-target-damage lisp-window model char-child-found)))))))
       (:motion-enter
        (destructuring-bind ((x y)) args
@@ -164,14 +184,10 @@
       (:pressed
        (destructuring-bind ((button x y)) args
          (gui-app:mouse-button-pressed button)
-         (warn "mouse state ~S ~S"
-               (when gui-app:*lisp-app*
-                 (gui-app:mouse-buttons gui-app:*lisp-app*))
-               (list button x y))
          (let ((char-child-found (and model (%find-character-under-mouse model))))
+           (%log-hit-test :pressed button x y char-child-found)
            (if char-child-found
                (progn
-                 (warn "clicked ready to move cursor ~S" char-child-found)
                  (clear-selection model)
                  (move-cursor-to model
                                  (row char-child-found)
