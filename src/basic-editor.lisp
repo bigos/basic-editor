@@ -469,13 +469,7 @@ insertion with a single undo snapshot and a single text-structure reload."
            (e (max s (min end len))))
       (when (< s e)
         (let ((removed (subseq text s e)))
-          (%push-undo-snapshot model)
-          (setf (text model) (sy:rope (concatenate 'string
-                                                   (subseq text 0 s)
-                                                   (subseq text e)))
-                (modified-p model) t)
-          (reload-text-structure model)
-          (move-cursor-to-position model s)
+          (%splice-text-at-edit model nil :delete-start s :delete-end e)
           (%clamp-selection-anchor model (%text-length (text model)))
           removed)))))
 
@@ -551,7 +545,10 @@ insertion with a single undo snapshot and a single text-structure reload."
     (let ((sel (selection-range model)))
       (if sel
           (progn
-            (delete-range model (car sel) (cdr sel))
+            (%splice-text-at-edit model
+                                  nil
+                                  :delete-start (car sel)
+                                  :delete-end (cdr sel))
             (clear-selection model))
           (let* ((cur-pos (text-position (cursor model)))
                  (text (%text->string (text model))))
@@ -559,10 +556,7 @@ insertion with a single undo snapshot and a single text-structure reload."
                        cur-pos
                        (>= cur-pos 0)
                        (< cur-pos (length text)))
-              (%push-undo-snapshot model)
-              (setf (text model) (sy:rope (concatenate 'string
-                                                       (subseq text 0 cur-pos)
-                                                       (subseq text (1+ cur-pos))))
-                    (modified-p model) t)
-              (reload-text-structure model)
-              (move-cursor-to-position model cur-pos)))))))
+              (%splice-text-at-edit model
+                                    nil
+                                    :delete-start cur-pos
+                                    :delete-end (1+ cur-pos))))))))
