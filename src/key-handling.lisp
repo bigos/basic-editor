@@ -83,18 +83,14 @@
          (text (%text->string (text model)))
          (text-len (length text)))
     (if (and data (plusp (hash-table-count data)))
-        (let* ((max-row-span
-                 (loop for row being the hash-values of data
-                       for width = (max 0 (- (end row) (home row)))
-                       for effective-width = (if (and (> width 0)
-                                                      (<= (end row) text-len)
-                                                      (char= #\Newline (char text (1- (end row)))))
-                                                 (1- width)
-                                                 width)
-                       maximize (max 0 (1- effective-width))))
-               (vis (max 1 (%visible-cols-estimate model)))
-               (keep-visible (min 4 (max 1 (floor vis 2)))))
-          (max 0 (- max-row-span (max 0 (- vis keep-visible)))))
+        (loop for row being the hash-values of data
+              for width = (max 0 (- (end row) (home row)))
+              for effective-width = (if (and (> width 0)
+                                             (<= (end row) text-len)
+                                             (char= #\Newline (char text (1- (end row)))))
+                                        (1- width)
+                                        width)
+              maximize (max 0 (1- effective-width)))
         0)))
 
 (defun %ensure-cursor-row-visible (model &optional (vp (and model (view-port model))))
@@ -278,14 +274,14 @@
            (move-cursor-to model fl 0)))
 
         ((and vp (match-key "b" '(:CTRL)))
-         (setf (first-column vp) (max 0 (1- (first-column vp))))
-         (%refresh-view-after-scroll model))
+         (clear-selection model)
+         (move-cursor-left model)
+         (%ensure-cursor-visible model vp))
 
         ((and vp (match-key "f" '(:CTRL)))
-         (setf (first-column vp)
-               (min (%max-scroll-column model)
-                    (1+ (first-column vp))))
-         (%refresh-view-after-scroll model))
+         (clear-selection model)
+         (move-cursor-right model)
+         (%ensure-cursor-visible model vp))
 
         ((match-key "c" '(:CTRL))
          (format t "keyboard selected copy~%")
