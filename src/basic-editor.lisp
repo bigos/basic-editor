@@ -396,6 +396,7 @@ line. HOME is the offset of a row's first char; END is one past its last char
       (setf (text model) (sy:rope str))
       (reload-text-structure model)
       (move-cursor-to-position model safe-pos)
+      (reset-cursor-goal-column (cursor model))
       (clear-selection model)
       (setf (modified-p model) modified))))
 
@@ -510,7 +511,8 @@ insertion with a single undo snapshot and a single text-structure reload."
       (if (plusp len)
           (progn
             (setf (selection-anchor model) 0)
-            (move-cursor-to-position model len))
+            (move-cursor-to-position model len)
+            (reset-cursor-goal-column (cursor model)))
           (clear-selection model)))))
 
 (defun clear-selection (model)

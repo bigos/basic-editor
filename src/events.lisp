@@ -84,6 +84,7 @@
           candidate)))))
 
 (defun %move-cursor-to-char-node (model char-child)
+  (reset-cursor-goal-column (cursor model))
   (if (pos char-child)
       (move-cursor-to-position model (pos char-child))
       (move-cursor-to model (row char-child) (col char-child))))
