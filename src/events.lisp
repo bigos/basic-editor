@@ -185,16 +185,17 @@
        (destructuring-bind ((button x y)) args
          (gui-app:mouse-button-pressed button)
          (let ((char-child-found (and model (%find-character-under-mouse model))))
-           (%log-hit-test :pressed button x y char-child-found)
            (if char-child-found
                (progn
                  (clear-selection model)
-                 (move-cursor-to model
-                                 (row char-child-found)
-                                 (col char-child-found))
+                 (if (pos char-child-found)
+                     (move-cursor-to-position model (pos char-child-found))
+                     (move-cursor-to model
+                                     (row char-child-found)
+                                     (col char-child-found)))
                  (when (eql button 1)
                    (ensure-selection-anchor model))
-                 (%note-editor-target-damage lisp-window model char-child-found))
+                 (%note-editor-full-damage lisp-window model))
                (%note-editor-full-damage lisp-window model)))))
       (:released
        (destructuring-bind ((button x y)) args
