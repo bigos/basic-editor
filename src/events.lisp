@@ -116,12 +116,12 @@
   (if (and container-width
            char-width
            (> char-width 0))
-      (max 1
-           (- (floor (/ container-width 10))
-              (case (text-wrap model)
-                (:trim 2)
-                (:wrap 3)
-                (t 3))))
+      (let ((cols-in-container (floor (/ container-width char-width)))
+            (margin-cols (case (text-wrap model)
+                           (:trim 2)
+                           (:wrap 3)
+                           (t 3))))
+        (max 1 (- cols-in-container margin-cols)))
       80))
 
 (defmethod process-event ((lisp-window basic-editor-window) event &rest args)

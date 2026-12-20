@@ -2,6 +2,47 @@
 
 (in-package #:basic-editor)
 
+(defparameter *editor-font-size* 18)
+(defparameter *editor-metric-sample* "pOly()/_")
+(defparameter *editor-margin-horizontal* 0)
+(defparameter *editor-margin-vertical* 0)
+(defparameter *editor-right-gutter* 10)
+(defparameter *editor-horizontal-padding* 40) ; 20px left + 20px right
+(defparameter *editor-status-height* 30)
+(defparameter *editor-status-y* 50)
+(defparameter *editor-viewport-y* 340)
+(defparameter *editor-bottom-margin* 0)
+(defparameter *editor-min-viewport-size* 20)
+
+(defun %editor-char-metrics (&optional (font-size *editor-font-size*))
+  "Return (values char-width char-height) for the editor's monospace sample."
+  (let* ((sample *editor-metric-sample*)
+         (metrics (text-size sample font-size))
+         (width (floor (/ (getf metrics :width) (length sample))))
+         (height (getf metrics :height)))
+    (values width height)))
+
+(defun %editor-content-width (container-or-window-width)
+  (max *editor-min-viewport-size*
+       (- (or container-or-window-width 400)
+          *editor-horizontal-padding*)))
+
+(defun %mouse-overlay-bounds (mx my)
+  "Compute (values x y w h) enclosing RENDER-MOUSE's polygon and stroke."
+  (let* ((px (+ mx 20))
+         (py (+ my 20))
+         (po 6)
+         (ao 15)
+         (max-x (max (+ mx 50) px (+ mx ao) (+ po px) (+ po mx 50)))
+         (max-y (max (+ my po 50) (+ py po) (+ my ao) (+ my 50)))
+         (min-x (min mx px (+ mx ao) (+ po px) (+ po mx 50)))
+         (min-y (min my (+ py po) (+ my ao) (+ my 50)))
+         (pad 4))
+    (values (- min-x pad)
+            (- min-y pad)
+            (+ (- max-x min-x) (* 2 pad))
+            (+ (- max-y min-y) (* 2 pad)))))
+
 ;;; drawing ====================================================================
 
 (defun %muffle-cairo-warnings (condition)
