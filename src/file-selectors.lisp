@@ -5,11 +5,12 @@
 ;;; file selectors -------------------------------------------------------------
 
 (defun %uri-or-path->filepath (uri-or-path)
-  (check-type uri-or-path string)
-  (let ((prefix "file://"))
-    (if (alexandria:starts-with-subseq prefix uri-or-path)
-        (subseq uri-or-path (length prefix))
-        uri-or-path)))
+  (when uri-or-path
+    (check-type uri-or-path string)
+    (let ((prefix "file://"))
+      (if (alexandria:starts-with-subseq prefix uri-or-path)
+          (subseq uri-or-path (length prefix))
+          uri-or-path))))
 
 (defun extract-filepath (current-file-pair)
   (assert (eql (car current-file-pair) :selected))
