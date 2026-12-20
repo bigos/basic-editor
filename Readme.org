@@ -11,6 +11,11 @@ It is a small editor, not a framework: a single buffer, a caret, selection,
 undo/redo, clipboard, and a status line. Text is edited as a =sycamore= rope and
 drawn with Cairo through =clops-gui=.
 
+* Installation
+#+begin_example
+sudo apt install libgtk-4-dev libgirepository-2.0-dev gobject-introspection libgtk-4-doc xvfb
+#+end_example
+
 * What it does
 
 - Open, Save, Save As (via GTK file dialogs), New, Quit, About.

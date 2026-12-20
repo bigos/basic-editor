@@ -49,6 +49,31 @@
   "Read the string contents of static fixture FILENAME under example_texts."
   (alexandria:read-file-into-string (%example-text-path filename)))
 
+(defparameter *example-text-fixtures*
+  '("single_line_empty.txt"
+    "single_line_one_character_no_newline.txt"
+    "single_line_one_character_with_newline.txt"
+    "single_line_one_character_two_newlines.txt"
+    "single_line.txt"
+    "single_line_long.txt"
+    "three_lines.txt"
+    "three_lines_no_last_newline.txt"
+    "three_lines_long.txt"))
+
+(defun slurp-raw-bytes (pathname)
+  "Read exact octets for round-trip comparisons without newline translation."
+  (with-open-file (in pathname :element-type '(unsigned-byte 8))
+    (let ((buf (make-array (file-length in) :element-type '(unsigned-byte 8))))
+      (read-sequence buf in)
+      buf)))
+
+(defmacro do-fixtures ((path-var name-var) &body body)
+  "Iterate over all declared example_texts fixtures."
+  `(dolist (,name-var *example-text-fixtures*)
+     (let ((,path-var (%example-text-path ,name-var)))
+       (is (probe-file ,path-var) "Missing fixture ~A" ,name-var)
+       ,@body)))
+
 (defun file-single-line-fname ()
   (%example-text-path "single_line.txt"))
 
@@ -87,6 +112,12 @@
 
 (defun file-single-line-one-character-with-newline-content ()
   (example-text-content "single_line_one_character_with_newline.txt"))
+
+(defun file-single-line-one-character-two-newlines-fname ()
+  (%example-text-path "single_line_one_character_two_newlines.txt"))
+
+(defun file-single-line-one-character-two-newlines-content ()
+  (example-text-content "single_line_one_character_two_newlines.txt"))
 
 ;;; ================= fixtures =================================================
 (def-fixture prepare-text (fpath)
@@ -136,6 +167,10 @@ namestring, and delete it on exit."
 (def-suite basic-editor-suite
   :description "Suite to hold other suites and tests")
 
+(def-suite headless-fixtures
+  :description "Fixture-driven headless round-trip and line-structure tests"
+  :in basic-editor-suite)
+
 (def-suite equality
   :description "Suite to test if 2 and 2 is 4"
   :in basic-editor-suite)
@@ -167,6 +202,43 @@ namestring, and delete it on exit."
 (def-suite basic-editor-text-pressing-enter
   :description "Suite for testing Enter"
   :in basic-editor-text)
+
+(in-suite headless-fixtures)
+
+(test fixtures-round-trip-raw
+  "Every fixture loads and saves back without losing trailing newlines or EOF state."
+  (do-fixtures (path name)
+    (with-fresh-editor (:width 710 :height 250)
+      (let ((expected (slurp-raw-bytes path)))
+        (is-true (be::open-file (cons :selected (uiop:native-namestring path))))
+        (uiop:with-temporary-file (:pathname tmp-path
+                                    :prefix "basic-editor-rt-"
+                                    :suffix ".txt"
+                                    :keep nil)
+          (be::save-file (cons :selected (uiop:native-namestring tmp-path)))
+          (is (equalp expected (slurp-raw-bytes tmp-path))
+              "Round-trip mismatch for ~A" name))))))
+
+(test fixtures-line-counts-and-eof
+  "Check line-structure and EOF expectations for the edge-case fixtures."
+  (flet ((read-fixture-text (name)
+           (with-fresh-editor (:width 710 :height 250)
+             (is-true (be::open-file (cons :selected (uiop:native-namestring
+                                                      (%example-text-path name)))))
+             (be::%text->string (be::text model)))))
+    (let ((empty-text (read-fixture-text "single_line_empty.txt"))
+          (one-char-text (read-fixture-text "single_line_one_character_no_newline.txt"))
+          (one-nl-text (read-fixture-text "single_line_one_character_with_newline.txt"))
+          (two-nl-text (read-fixture-text "single_line_one_character_two_newlines.txt"))
+          (three-text (read-fixture-text "three_lines.txt"))
+          (three-no-nl-text (read-fixture-text "three_lines_no_last_newline.txt")))
+      (is (string= "" empty-text))
+      (is (string= "a" one-char-text))
+      (is (search "b" one-nl-text))
+      (is (search "a" two-nl-text))
+      (is (= 4 (length (uiop:split-string three-text :separator '(#\Newline)))))
+      (is (char= #\Newline (char three-text (1- (length three-text)))))
+      (is (char= #\A (char three-no-nl-text (1- (length three-no-nl-text))))))))
 
 (in-suite equality)
 

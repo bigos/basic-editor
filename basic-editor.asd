@@ -34,6 +34,7 @@
                   (:static-file "single_line_long.txt")
                   (:static-file "single_line_one_character_no_newline.txt")
                   (:static-file "single_line_one_character_with_newline.txt")
+                  (:static-file "single_line_one_character_two_newlines.txt")
                   (:static-file "single_line.txt")
                   (:static-file "three_lines_long.txt")
                   (:static-file "three_lines_no_last_newline.txt")
