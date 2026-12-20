@@ -68,6 +68,19 @@
 (defun model-text-wrap (model)
   (eq (text-wrap model) :wrap))
 
+(defun %effective-wrap-column (model width-text-container bwidth wrap-column)
+  (let ((base-col (max 1 (or wrap-column 80))))
+    (if (and width-text-container
+             bwidth
+             (> bwidth 0))
+        (let* ((usable-w (max bwidth
+                              (- width-text-container
+                                 *editor-margin-horizontal*
+                                 *editor-right-gutter*)))
+               (fit-cols (max 1 (floor usable-w (max 1 (1+ bwidth))))))
+          (min base-col fit-cols))
+        base-col)))
+
 (defun calculate-chars (model width-text-container height-text-container)
   (assert (typep model 'basic-editor-model))
   (let* ((font-size *editor-font-size*)
@@ -75,18 +88,19 @@
          (margin-vertical *editor-margin-vertical*))
     (multiple-value-bind (bwidth bheight)
         (%editor-char-metrics font-size)
-      (let* ((wrap-column (%compute-wrap-column model width-text-container bwidth))
+      (let* ((raw-wrap-column (%compute-wrap-column model width-text-container bwidth))
+             (wrap-column (%effective-wrap-column model
+                                                  width-text-container
+                                                  bwidth
+                                                  raw-wrap-column))
              (model-text-wrap (model-text-wrap model))
              (cur (cursor model))
              (cur-pos (and cur (text-position cur)))
-             (cur-row (and cur (row cur)))
-             (cur-col (and cur (col cur)))
              (vp (view-port model))
-             (first-col (first-column vp))
-             (first-row (first-line vp))
+             (first-col (max 0 (or (first-column vp) 0)))
+             (first-row (max 0 (or (first-line vp) 0)))
              (sel (selection-range model))
              (resolved-cursor-rc nil))
-        (declare (ignore cur-row cur-col))
 
         (setf (wrap-at-column model) wrap-column)
 
@@ -119,14 +133,17 @@
               for rely = (+ margin-vertical
                             (ceiling (* (- row first-row) (1+ bheight))))
               for outside = (let ((max-x-coord (+ relx bwidth))
-                                  (max-y-coord (+ rely bheight)))
-                              (or (and width-text-container
-                                       (>= max-x-coord
-                                           (- width-text-container *editor-right-gutter*)))
-                                  (< relx 0)
+                                  (max-y-coord (+ rely bheight))
+                                  (right-limit (and width-text-container
+                                                    (- width-text-container
+                                                       *editor-right-gutter*))))
+                              (or (< relx 0)
+                                  (< rely 0)
                                   (and height-text-container
                                        (>= max-y-coord height-text-container))
-                                  (< rely 0)))
+                                  (and (not model-text-wrap)
+                                       right-limit
+                                       (>= max-x-coord right-limit))))
               for max-seen-row = 0 then (if outside
                                             max-seen-row
                                             (max row max-seen-row))
@@ -184,11 +201,12 @@
                              (null last-rely)
                              (< (+ last-relx bwidth) 0)
                              (< last-rely 0)
-                             (and width-text-container
-                                  (>= (+ last-relx bwidth bwidth)
-                                      (- width-text-container *editor-right-gutter*)))
                              (and height-text-container
-                                  (>= (+ last-rely bheight) height-text-container)))))
+                                  (>= (+ last-rely bheight) height-text-container))
+                             (and (not model-text-wrap)
+                                  width-text-container
+                                  (>= (+ last-relx bwidth bwidth)
+                                      (- width-text-container *editor-right-gutter*))))))
                    (return (list
                             :chars the-chars
                             :cursor-row-col resolved-cursor-rc
