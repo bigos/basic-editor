@@ -76,9 +76,8 @@
 (defun cancel-save-file (ddd)
   (warn "Closed save file ~s" ddd))
 
-(defun file-save-selector ()
-  (let ((current-file-pair (and *basic-editor-model*
-                                (current-file *basic-editor-model*))))
+(defun file-save-selector (&optional (model *basic-editor-model*))
+  (let ((current-file-pair (and model (current-file model))))
     (if (and current-file-pair (consp current-file-pair))
         (let* ((current-file (extract-filepath current-file-pair))
                (abs-path (uiop/pathname:absolute-pathname-p current-file))
