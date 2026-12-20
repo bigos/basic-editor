@@ -220,7 +220,7 @@ line. HOME is the offset of a row's first char; END is one past its last char
           (loop while (< pos len)
                 for nl = (position #\Newline text :start pos)
                 for line-end = (or nl len)
-                for row-end = (if nl (1+ nl) len)
+                for row-end  = (if nl (1+ nl) len)
                 for line-len = (- line-end pos)
                 do (cond
                      ((or (not wrap-p) (<= line-len wrap-col))

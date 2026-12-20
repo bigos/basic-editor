@@ -86,6 +86,7 @@
              (first-row (first-line vp))
              (sel (selection-range model))
              (resolved-cursor-rc nil))
+        (declare (ignore cur-row cur-col))
 
         (setf (wrap-at-column model) wrap-column)
 
