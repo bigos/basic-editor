@@ -192,6 +192,18 @@
         ((match-key "w" '(:ALT))
          (format t "keyboard selected wrap toggle~%")
          (wrap-toggle model)
+         (multiple-value-bind (bwidth bheight)
+             (%editor-char-metrics)
+           (declare (ignore bheight))
+           (let* ((container (the-container model))
+                  (container-width (or (and container (boxes:width container))
+                                       (%editor-content-width
+                                        (or (and lisp-window (boxes:width lisp-window))
+                                            (and (world model) (boxes:width (world model)))
+                                            400)))))
+             (when (plusp bwidth)
+               (setf (wrap-at-column model)
+                     (%compute-wrap-column model container-width bwidth)))))
          (reload-text-structure model)
          (let ((pos (and (cursor model) (text-position (cursor model)))))
            (when pos

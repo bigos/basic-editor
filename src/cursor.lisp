@@ -44,7 +44,9 @@
                    ((and next-r
                          (or (> position (home next-r))
                              (and (= position (home next-r))
-                                  (ends-with-newline r))))
+                                  (or (ends-with-newline r)
+                                      (< (1+ idx) (1- count))
+                                      (> (end next-r) (home next-r))))))
                     nil)
                    ((<= (home r) position (end r))
                     (return r)))

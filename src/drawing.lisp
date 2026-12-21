@@ -66,41 +66,40 @@
          (simple-condition-format-control condition))
     (muffle-warning condition)))
 
+(defun %active-cairo-context ()
+  (let* ((pkg (find-package :cl-cairo2))
+         (sym (and pkg (find-symbol "*CONTEXT*" pkg))))
+    (when (and sym (boundp sym))
+      (symbol-value sym))))
+
 (defun text-size (text text-size)
-  (if (eq *environment* :testing)
-      (let ((len (length (format nil "~A" text))))
-        (list :xb 0.0d0
-              :yb (- (float text-size 0.0d0))
-              :width (float (* len 10) 0.0d0)
-              :height (float text-size 0.0d0)))
-      (handler-bind ((simple-warning #'%muffle-cairo-warnings))
-        (cairo:select-font-face "Ubuntu Mono" :normal :normal)
-        (cairo:set-font-size text-size)
-        (multiple-value-bind (xb yb width height)
-            (cairo:text-extents (format nil "~A" text))
-          (list :xb xb :yb yb :width width :height height)))))
+  (let ((ctx (%active-cairo-context)))
+    (if (or (eq *environment* :testing)
+            (null ctx))
+        (let* ((str (format nil "~A" text))
+               (len (length str))
+               (char-w (or *editor-last-char-width*
+                           (max 1 (round (* text-size 0.6)))))
+               (char-h (or *editor-last-char-height*
+                           (float text-size 0.0d0))))
+          (list :xb 0.0d0
+                :yb (- char-h)
+                :width (float (* len char-w) 0.0d0)
+                :height (float char-h 0.0d0)))
+        (handler-bind ((simple-warning #'%muffle-cairo-warnings))
+          (cairo:select-font-face "Ubuntu Mono" :normal :normal)
+          (cairo:set-font-size text-size)
+          (multiple-value-bind (xb yb width height)
+              (cairo:text-extents (format nil "~A" text))
+            (list :xb xb :yb yb :width width :height height))))))
 
 (defun model-text-wrap (model)
   (eq (text-wrap model) :wrap))
 
-(defun %effective-wrap-column (model width-text-container bwidth wrap-column)
-  (declare (ignore model))
-  (let ((base-col (max 1 (or wrap-column 80))))
-    (if (and width-text-container
-             bwidth
-             (> bwidth 0))
-        (let* ((usable-w (max bwidth
-                              (- width-text-container
-                                 *editor-margin-horizontal*
-                                 *editor-right-gutter*)))
-               (fit-cols (max 1 (floor usable-w (max 1 (1+ bwidth))))))
-          (min base-col fit-cols))
-        base-col)))
-
 (defun %wrap-now-p (model-text-wrap last-char col wrap-column)
   (or (eql last-char #\Newline)
       (and model-text-wrap
-           (>= col wrap-column))))
+           (>= (1+ col) wrap-column))))
 
 (defun calculate-chars (model width-text-container height-text-container)
   (assert (typep model 'basic-editor-model))
@@ -109,11 +108,7 @@
          (margin-vertical *editor-margin-vertical*))
     (multiple-value-bind (bwidth bheight)
         (%editor-char-metrics font-size)
-      (let* ((raw-wrap-column (%compute-wrap-column model width-text-container bwidth))
-             (wrap-column (%effective-wrap-column model
-                                                  width-text-container
-                                                  bwidth
-                                                  raw-wrap-column))
+      (let* ((wrap-column (max 1 (or (wrap-at-column model) 80)))
              (model-text-wrap (model-text-wrap model))
              (cur (cursor model))
              (cur-pos (and cur (text-position cur)))

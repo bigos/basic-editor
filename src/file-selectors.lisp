@@ -45,6 +45,7 @@
                    (redo-stack model) nil)
              (reload-text-structure model)
              (move-cursor-to-position model 0)
+             (setf *goal-col* nil)
              (when (view-port model)
                (setf (first-line (view-port model)) 0
                      (first-column (view-port model)) 0)))

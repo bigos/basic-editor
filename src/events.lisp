@@ -210,7 +210,7 @@
            (gui-window:window-resize w h lisp-window))
          (setf (width lisp-window) w
                (height lisp-window) h)
-         (when (and model (world model))
+         (when model
            (multiple-value-bind (bwidth bheight)
                (%editor-char-metrics)
              (declare (ignore bheight))
