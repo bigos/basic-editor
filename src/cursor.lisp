@@ -50,7 +50,8 @@ with a newline, when ROW is not the first row, or when NEXT-ROW has content."
     ((and (<= (home row) position)
           (< position (end row)))
      t)
-    ((and (= position (end row))
+    ((and next-row
+          (= position (end row))
           (= position (home next-row)))
      nil)
     ((<= (home row) position (end row))
