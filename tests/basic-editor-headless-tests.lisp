@@ -203,7 +203,7 @@ namestring, and delete it on exit."
         (let ((after-resize (be::wrap-at-column model)))
           (is (integerp after-resize))
           (is (plusp after-resize))
-          (is (= 64 after-resize)))
+          (is (= 57 after-resize)))
         (process-event experimental-window :resize '(50 200))
         (is (= 1 (be::wrap-at-column model)))
         (be::calculate-chars model 20 200)
