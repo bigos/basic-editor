@@ -4,7 +4,7 @@
 
 * Overview
 
-=basic-editor= is a text editor prototype built on =clops-gui=, =sycamore= ropes,
+=basic-editor= is a minimal text editor built on =clops-gui=, =sycamore= ropes,
 =serapeum=, =cl-glib=, =cl-cairo2=, and =defclass-std=.
 
 It is a small editor, not a framework: a single buffer, a caret, selection,
