@@ -246,7 +246,10 @@ SAMPLE-TEXT-STATS and CALCULATE-CHARS agree on wrap boundaries."
                                    (emit start
                                          (if last row-end next-start))
                                    (setf start next-start))))))
-                   (setf pos row-end)))
+                   (setf pos row-end))
+          (when (and (plusp len)
+                     (char= #\Newline (char text (1- len))))
+            (emit len len)))
       lines-hash)))
 
 (defmethod reload-text-structure ((model basic-editor-model))

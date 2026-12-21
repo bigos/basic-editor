@@ -24,7 +24,9 @@
 
 (defun max-col (row)
   (if row
-      (max 0 (1- (- (end row) (home row))))
+      (max 0 (- (end row)
+                (home row)
+                (if (ends-with-newline row) 1 0)))
       0))
 
 (defun %row-last-index-pos (row)
@@ -44,6 +46,12 @@ with a newline, when ROW is not the first row, or when NEXT-ROW has content."
                    (or (ends-with-newline row)
                        (< (1+ row-index) (1- count))
                        (> (end next-row) (home next-row))))))
+     nil)
+    ((and (<= (home row) position)
+          (< position (end row)))
+     t)
+    ((and (= position (end row))
+          (= position (home next-row)))
      nil)
     ((<= (home row) position (end row))
      t)
