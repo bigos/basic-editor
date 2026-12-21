@@ -103,6 +103,10 @@ fresh structure should call RELOAD-TEXT-STRUCTURE first."
          (integerp row)
          (integerp col)
          (<= 0 row (row last))
+         (not (and (plusp row)
+                   (= row (row last))
+                   (= (home target-row) (end target-row))
+                   (ends-with-newline (nth-row ts (1- row)))))
          (<= 0 col (max-col target-row)))))
 
 (defmethod move-cursor-to ((model basic-editor-model) row col)
