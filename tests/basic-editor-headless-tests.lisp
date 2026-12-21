@@ -1017,3 +1017,19 @@ collapsing the selection when the anchor is already at position 0."
         (is (equal '(0 . 5) (be::selection-range model)))
         (be::search-end model)
         (is-false (be::%search-active-p model))))
+
+(test search-prev-and-new-query
+      "Previous search skips the current match, wraps, and a new Find starts blank."
+      (with-fresh-editor (:width 710 :height 420)
+        (be::insert-string-at-cursor model "alpha beta alpha gamma")
+        (be::move-cursor-to-position model 11)
+        (be::search-begin model)
+        (is (string= "" (be::%search-query model)))
+        (be::search-append model "alpha")
+        (is-true (be::search-prev model))
+        (is (equal '(0 . 5) (be::selection-range model)))
+        (is-true (be::search-prev model))
+        (is (equal '(11 . 16) (be::selection-range model)))
+        (be::search-end model)
+        (be::search-begin model)
+        (is (string= "" (be::%search-query model))))))

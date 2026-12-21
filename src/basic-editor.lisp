@@ -631,24 +631,24 @@ START, wrapping to the last match if none."
   (when (and (stringp query) (plusp (length query)) (stringp text))
     (let* ((len (length text))
            (qlen (length query))
-           (limit (max 0 (min (1- start) (- len qlen))))
-           (pos (search query text :start2 0 :end2 (min len (+ limit qlen)))))
-      ;; Search backwards by scanning all occurrences up to LIMIT.
-      (let ((best nil)
-            (scan 0))
-        (loop while (<= scan limit)
-              for hit = (search query text :start2 scan :end2 (min len (+ limit qlen)))
-              while hit
-              do (setf best hit)
-                 (setf scan (1+ hit)))
-        (or best
-            (when (and (plusp len) (>= len qlen))
-              (let ((scan 0) (last nil))
-                (loop for hit = (search query text :start2 scan)
-                      while hit
-                      do (setf last hit)
-                         (setf scan (1+ hit)))
-                last)))))))
+           (start (max 0 (min start len)))
+           (limit (1- start)))
+      (flet ((find-last-at-or-before (upper-limit)
+               (let ((best nil)
+                     (scan 0))
+                 (loop while (<= scan (- len qlen))
+                       for hit = (search query text :start2 scan)
+                       while hit
+                       do (cond
+                            ((<= hit upper-limit)
+                             (setf best hit)
+                             (setf scan (1+ hit)))
+                            (t
+                             (return))))
+                 best)))
+        (or (when (>= limit 0)
+              (find-last-at-or-before limit))
+            (find-last-at-or-before (- len qlen)))))))
 
 (defun %select-match (model pos query)
   "Select the occurrence of QUERY at POS (anchor=POS, cursor=POS+LEN)."
@@ -659,12 +659,13 @@ START, wrapping to the last match if none."
     (%ensure-cursor-visible model)))
 
 (defun search-begin (&optional (model *basic-editor-model*))
-  "Enter Find mode. Preserves the cursor position as the search origin."
+  "Enter Find mode. Starts a new query and preserves the cursor position as the origin."
   (when (and model (cursor model))
     (let* ((pos (or (text-position (cursor model)) 0))
            (st (%ensure-search-state model)))
       (setf (getf st :origin) pos
             (getf st :active-p) t
+            (getf st :query) ""
             (getf st :last-match) nil)
       (%set-search-state model st)
       t)))

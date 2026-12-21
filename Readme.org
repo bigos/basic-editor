@@ -48,6 +48,10 @@ sudo apt install libgtk-4-dev libgirepository-2.0-dev gobject-introspection libg
 | Ctrl-S             | Save (current file, or Save As dialog)   |
 | Alt-N / Alt-F / Alt-S / Alt-A | New / Open / Save As / About  |
 | Alt-W              | Toggle wrap / trim                       |
+| Alt-F              | Start Find mode                          |
+| F3 / Shift-F3      | Find next / previous match               |
+| Return / Shift-Return | In Find mode: next / previous match   |
+| Escape             | Leave Find mode                          |
 | Ctrl-Q or Alt-Q    | Quit (prompts if the buffer is dirty)    |
 | Delete / Backspace | Delete forward / backward                |
 | Return             | Insert a newline                         |
