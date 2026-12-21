@@ -248,9 +248,9 @@ In :WRAP mode, clamps FIRST-COLUMN to 0. Returns T if FIRST-COLUMN changed."
          (request-quit model))
 
         ((match-key "j" '(:CTRL))
+         ;; Inserting the newline already leaves the cursor at column 0 of
+         ;; the new line, so no further cursor movement is needed.
          (insert-character-at-cursor model (format nil "~%") nil)
-         (move-cursor-down model)
-         (move-cursor-home model)
          (%ensure-cursor-visible model vp))
 
         ((match-key "n" '(:ALT))
