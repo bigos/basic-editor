@@ -133,7 +133,8 @@
   (labels ((match-key (name &optional mod-keys)
              (and (equal key-name name)
                   (%mods-equal-p mods mod-keys))))
-    (let* ((model *basic-editor-model*)
+    (let* ((model (%event-model lisp-window))
+           (ops (model-host-ops model))
            (vp (and model (view-port model)))
            (find-active (and model (%search-active-p model))))
       ;; --- Find mode intercepts all keys while active ---
@@ -222,15 +223,16 @@
 
         ((match-key "o" '(:ALT))
          (format t "keyboard selected open~%")
-         (gui-window-gtk:present-file-open-dialog))
+         (open-file-dialog model))
 
         ((match-key "s" '(:ALT))
          (format t "keyboard selected save~%")
-         (file-save-selector))
+         (file-save-selector model))
 
         ((match-key "a" '(:ALT))
          (format t "keyboard selected about~%")
-         (gui-window-gtk:present-about-dialog (about-dialog)))
+         (let ((about-fn (host-ops-about-dialog-fn ops)))
+           (when about-fn (funcall about-fn (about-dialog)))))
 
         ((match-key "w" '(:ALT))
          (format t "keyboard selected wrap toggle~%")

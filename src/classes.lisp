@@ -26,7 +26,8 @@
    "A hash where the keys are row numbers starting at 0 and values are instances of text-row."))
 
 (defclass/std basic-editor-window (boxes:boxes-window)
-  ())
+  ((model :std nil
+          :documentation "Editor model bound to this window, if any.")))
 
 (defclass/std basic-editor-character (boxes:node-character)
   ((row)
@@ -70,4 +71,6 @@
    (selection-anchor :std nil
                      :documentation "Start offset of active selection, or NIL.")
    (search-state :std nil
-                 :documentation "Active Find state plist: :query, :origin, :last-match, :active-p, or NIL.")))
+                 :documentation "Active Find state plist: :query, :origin, :last-match, :active-p, or NIL.")
+   (host-ops :std (make-headless-host-ops)
+             :documentation "Host port struct for dialogs, clipboard, quit, and focus.")))

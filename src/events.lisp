@@ -4,6 +4,13 @@
 
 ;;; events =====================================================================
 
+(defun %event-model (lisp-window)
+  (or (and lisp-window
+           (slot-exists-p lisp-window 'model)
+           (slot-boundp lisp-window 'model)
+           (slot-value lisp-window 'model))
+      *basic-editor-model*))
+
 (defun %box-damage-rect (box &optional (pad 4))
   "Return a normalized damage rect plist for BOX (with optional PAD), or NIL."
   (when (and box
@@ -90,7 +97,8 @@
       (move-cursor-to model (row char-child) (col char-child))))
 
 (defun %handle-menu-simple (lisp-window action)
-  (let ((model *basic-editor-model*))
+  (let* ((model (%event-model lisp-window))
+         (ops (model-host-ops model)))
     (cond
       ((equalp action "new")
        (format t "menu selected new~%")
@@ -98,10 +106,10 @@
        (%note-editor-full-damage lisp-window model))
       ((equalp action "open")
        (format t "menu selected open~%")
-       (gui-window-gtk:present-file-open-dialog))
+       (open-file-dialog model))
       ((equalp action "save-as")
        (format t "menu selected save-as~%")
-       (file-save-selector))
+       (file-save-selector model))
       ((equalp action "save")
        (format t "menu selected save~%")
        (save-current-file model)
@@ -132,11 +140,12 @@
        (request-quit model))
       ((equalp action "about")
        (format t "menu selected about~%")
-       (gui-window-gtk:present-about-dialog (about-dialog)))
+       (let ((about-fn (host-ops-about-dialog-fn ops)))
+         (when about-fn (funcall about-fn (about-dialog)))))
       (t
        (format t "unhandled menu action ~S~%" action)))
-    (unless (eq *environment* :testing)
-      (gui-window:steal-focus lisp-window))))
+    (let ((focus-fn (host-ops-steal-focus-fn ops)))
+      (when focus-fn (funcall focus-fn lisp-window)))))
 
 (defun %compute-wrap-column (model container-width char-width)
   (if (and container-width
@@ -153,7 +162,8 @@
       80))
 
 (defmethod process-event ((lisp-window basic-editor-window) event &rest args)
-  (let ((model *basic-editor-model*))
+  (let* ((model (%event-model lisp-window))
+         (ops (model-host-ops model)))
     (case event
       (:timeout
        nil)
@@ -226,8 +236,8 @@
        (destructuring-bind ((entered key-name key-code mods)) args
          (handle-key-pressed entered key-name key-code mods lisp-window)
          (%note-editor-full-damage lisp-window model)
-         (unless (eq *environment* :testing)
-           (gui-window:steal-focus lisp-window))))
+         (let ((focus-fn (host-ops-steal-focus-fn ops)))
+           (when focus-fn (funcall focus-fn lisp-window)))))
       (:menu-simple
        (destructuring-bind ((action)) args
          (%handle-menu-simple lisp-window action)))

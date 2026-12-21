@@ -24,6 +24,10 @@
           (extract-filepath cf)
           (%uri-or-path->filepath cf)))))
 
+(defun open-file-dialog (&optional (model *basic-editor-model*))
+  (let ((fn (host-ops-open-dialog-fn (model-host-ops model))))
+    (when fn (funcall fn))))
+
 (defun open-file (current-file-pair &optional (model *basic-editor-model*))
   (ecase (car current-file-pair)
     (:cancelled
@@ -83,15 +87,17 @@
   (warn "Closed save file ~s" ddd))
 
 (defun file-save-selector (&optional (model *basic-editor-model*))
-  (let ((current-file-pair (and model (current-file model))))
-    (if (and current-file-pair (consp current-file-pair))
-        (let* ((current-file (extract-filepath current-file-pair))
-               (abs-path (uiop/pathname:absolute-pathname-p current-file))
-               (folder (when abs-path
-                         (format nil "~A" (uiop/pathname:pathname-directory-pathname abs-path)))))
-          (gui-window-gtk:present-file-save-dialog
-           :title "Save me AS"
-           :initial-folder folder
-           :initial-file current-file))
-        (gui-window-gtk:present-file-save-dialog
-         :title "Save me As"))))
+  (let* ((ops (model-host-ops model))
+         (save-fn (host-ops-save-dialog-fn ops))
+         (current-file-pair (and model (current-file model))))
+    (when save-fn
+      (if (and current-file-pair (consp current-file-pair))
+          (let* ((current-file (extract-filepath current-file-pair))
+                 (abs-path (uiop/pathname:absolute-pathname-p current-file))
+                 (folder (when abs-path
+                           (format nil "~A" (uiop/pathname:pathname-directory-pathname abs-path)))))
+            (funcall save-fn
+                     :title "Save me AS"
+                     :initial-folder folder
+                     :initial-file current-file))
+          (funcall save-fn :title "Save me As")))))

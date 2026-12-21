@@ -14,6 +14,8 @@
   :components ((:file "packages")
                (:file "specials")
                (:file "classes")
+               (:file "host-ops")
+               (:file "gtk-adapter")
                (:file "cursor")
                (:file "drawing")
                (:file "file-selectors")

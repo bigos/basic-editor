@@ -95,21 +95,13 @@
     t)
   "Function of one argument (PROMPT) returning non-nil to discard unsaved changes.")
 
-(defun %call-gtk-confirm-dialog (prompt)
-  (let* ((pkg (find-package :gui-window-gtk))
-         (sym (and pkg (find-symbol "CONFIRM-DIALOG" pkg))))
-    (when (and sym (fboundp sym))
-      (funcall (symbol-function sym)
-               :title "Unsaved Changes"
-               :message prompt))))
-
 (defun %confirm-discard-modified (model prompt)
   (if (or (null model) (not (modified-p model)))
       t
-      (if (eq *environment* :testing)
-          (funcall *confirm-discard-modified-fn* prompt)
-          (or (%call-gtk-confirm-dialog prompt)
-              (funcall *confirm-discard-modified-fn* prompt)))))
+      (let ((fn (host-ops-confirm-discard-fn (model-host-ops model))))
+        (if fn
+            (funcall fn prompt)
+            t))))
 
 (defmethod initialize-instance :after ((model basic-editor-model) &key)
   (new-file model :force t)
@@ -134,20 +126,18 @@
           (redo-stack model) nil)
     t))
 
-(defun %call-app-quit ()
+(defun %call-app-quit (&optional (model *basic-editor-model*))
   "Close every GTK window and quit the application. No-op outside GTK or in testing."
   (unless (eq *environment* :testing)
-    (let* ((pkg (find-package :gui-window-gtk))
-           (sym (and pkg (find-symbol "CLOSE-ALL-WINDOWS-AND-QUIT" pkg))))
-      (when (and sym (fboundp sym))
-        (funcall (symbol-function sym))))))
+    (let ((fn (host-ops-quit-fn (model-host-ops model))))
+      (when fn (funcall fn)))))
 
 (defun request-quit (&optional (model *basic-editor-model*) &key (force nil))
   (when (or force
             (%confirm-discard-modified
              model
              "Discard unsaved changes and quit?"))
-    (%call-app-quit)
+    (%call-app-quit model)
     t))
 
 (defun %status-filename (model)
@@ -366,21 +356,26 @@ SAMPLE-TEXT-STATS and CALCULATE-CHARS agree on wrap boundaries."
    gui-window-gtk:*initial-window-width* 600
    gui-window-gtk:*initial-window-height* 400
    gui-window-gtk:*initial-title* "Basic-Editor"
-   *basic-editor-model* (make-instance 'basic-editor-model)
+   *basic-editor-model* (make-instance 'basic-editor-model
+                                       :host-ops (if testing
+                                                     (make-headless-host-ops)
+                                                     (make-gtk-host-ops)))
    boxes:*model* *basic-editor-model*)
 
   (if testing
-      (let ((experimental-window (make-instance 'basic-editor-window)))
+      (let ((experimental-window (make-instance 'basic-editor-window
+                                                :model *basic-editor-model*)))
         (setf *environment* :testing)
         (setf (gui-window:gir-window experimental-window) :testing)
         (setf gui-app:*lisp-app* (gui-app:make-lisp-app nil))
         (gui-window-gtk:window-creation-from-simulation :testing experimental-window)
         experimental-window)
-      (progn
+      (let ((win (make-instance 'basic-editor-window
+                                :model *basic-editor-model*)))
         (setf *environment* :development)
         (if background
-            (gui-window-gtk:window-main-async (make-instance 'basic-editor-window))
-            (gui-window-gtk:window-main (make-instance 'basic-editor-window))))))
+            (gui-window-gtk:window-main-async win)
+            (gui-window-gtk:window-main win)))))
 
 (-> experiment () null)
 (defun experiment ()
@@ -480,14 +475,17 @@ insertion with a single undo snapshot and a single text-structure reload."
 
 (defun paste-from-clipboard (&optional (model *basic-editor-model*))
   (when (and model (cursor model))
-    (gui-window-gtk:clipboard-read-text
-     (lambda (txt)
-       (when (and txt (plusp (length txt)))
-         (insert-string-at-cursor model txt))))))
+    (let ((get-fn (host-ops-clipboard-get-fn (model-host-ops model))))
+      (when get-fn
+        (funcall get-fn
+                 (lambda (txt)
+                   (when (and txt (plusp (length txt)))
+                     (insert-string-at-cursor model txt))))))))
 
-(defun copy-text-to-clipboard (str)
+(defun copy-text-to-clipboard (str &optional (model *basic-editor-model*))
   (when (stringp str)
-    (gui-window-gtk:clipboard-set-text str)))
+    (let ((set-fn (host-ops-clipboard-set-fn (model-host-ops model))))
+      (when set-fn (funcall set-fn str)))))
 
 (defmethod delete-range ((model basic-editor-model) start end)
   (when (and model (cursor model))
@@ -503,7 +501,7 @@ insertion with a single undo snapshot and a single text-structure reload."
 
 (defun cut-text-to-clipboard (str &optional (model *basic-editor-model*) start end)
   (when (stringp str)
-    (gui-window-gtk:clipboard-set-text str)
+    (copy-text-to-clipboard str model)
     (when (and model start end)
       (delete-range model start end))
     str))
@@ -558,7 +556,7 @@ insertion with a single undo snapshot and a single text-structure reload."
           (selected-text-and-range model (car range) (cdr range))
         (declare (ignore s e))
         (when str
-          (copy-text-to-clipboard str))))))
+          (copy-text-to-clipboard str model))))))
 
 (defun cut-selection (&optional (model *basic-editor-model*))
   (let ((range (selection-range model)))
