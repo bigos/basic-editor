@@ -32,6 +32,23 @@
       (1- (end row))
       (if row (home row) 0)))
 
+(defun %row-contains-position-p (row next-row position row-index count)
+  "True when POSITION belongs to ROW rather than the following row.
+NEXT-ROW and ROW-INDEX/COUNT are used to keep the old boundary semantics:
+a position equal to NEXT-ROW's HOME belongs to NEXT-ROW when ROW ends
+with a newline, when ROW is not the first row, or when NEXT-ROW has content."
+  (cond
+    ((and next-row
+          (or (> position (home next-row))
+              (and (= position (home next-row))
+                   (or (ends-with-newline row)
+                       (< (1+ row-index) (1- count))
+                       (> (end next-row) (home next-row))))))
+     nil)
+    ((<= (home row) position (end row))
+     t)
+    (t nil)))
+
 (defun %find-row-for-position (text-structure position)
   (let* ((data (data text-structure))
          (count (hash-table-count data)))
@@ -39,17 +56,8 @@
       (loop for idx from 0 below count
             for r = (gethash idx data)
             for next-r = (gethash (1+ idx) data)
-            when r
-              do (cond
-                   ((and next-r
-                         (or (> position (home next-r))
-                             (and (= position (home next-r))
-                                  (or (ends-with-newline r)
-                                      (< (1+ idx) (1- count))
-                                      (> (end next-r) (home next-r))))))
-                    nil)
-                   ((<= (home r) position (end r))
-                    (return r)))
+            when (and r (%row-contains-position-p r next-r position idx count))
+              do (return r)
             finally (return (or (gethash (1- count) data)
                                 (last-row text-structure)))))))
 
@@ -75,10 +83,12 @@
               (col cursor) 0))))
 
 (defmethod valid-cursor-position ((model basic-editor-model) row col)
-  (reload-text-structure model)
+  "Predicate: return T when (ROW, COL) is a valid cursor position.
+Does not reload the text structure as a side effect; callers that need
+fresh structure should call RELOAD-TEXT-STRUCTURE first."
   (let* ((ts (text-structure model))
          (last (last-row ts))
-         (target-row (nth-row ts row)))
+         (target-row (and (integerp row) (nth-row ts row))))
     (and last
          target-row
          (integerp row)
@@ -126,8 +136,7 @@
 (defmethod move-cursor-up ((model basic-editor-model))
   (%step-row model -1))
 
-(defmethod move-cursor-down ((model basic-editor-model) ignored)
-  (declare (ignore ignored))
+(defmethod move-cursor-down ((model basic-editor-model))
   (%step-row model 1))
 
 (defmethod move-cursor-home ((model basic-editor-model))
