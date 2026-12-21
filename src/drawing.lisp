@@ -37,6 +37,10 @@
         (setf *editor-last-char-height* height)))
     (values width height)))
 
+(defun %editor-cell-width (char-width)
+  "Pixel advance per character cell. Must match the wrap-column calculation."
+  (1+ char-width))
+
 (defun %editor-content-width (container-or-window-width)
   (max *editor-min-viewport-size*
        (- (or container-or-window-width 400)
@@ -108,7 +112,8 @@
          (margin-vertical *editor-margin-vertical*))
     (multiple-value-bind (bwidth bheight)
         (%editor-char-metrics font-size)
-      (let* ((wrap-column (max 1 (or (wrap-at-column model) 80)))
+      (let* ((cell-w (%editor-cell-width bwidth))
+             (wrap-column (max 1 (or (wrap-at-column model) 80)))
              (model-text-wrap (model-text-wrap model))
              (cur (cursor model))
              (cur-pos (and cur (text-position cur)))
@@ -139,7 +144,7 @@
               for pos = 0 then (1+ pos)
               for maxcol = col then (max maxcol col)
               for relx = (+ margin-horizontal
-                            (ceiling (* (- col first-col) (1+ bwidth))))
+                            (ceiling (* (- col first-col) cell-w)))
               for rely = (+ margin-vertical
                             (ceiling (* (- row first-row) (1+ bheight))))
               for outside = (let ((max-x-coord (+ relx bwidth))
@@ -151,8 +156,7 @@
                                   (< rely 0)
                                   (and height-text-container
                                        (>= max-y-coord height-text-container))
-                                  (and (not model-text-wrap)
-                                       right-limit
+                                  (and right-limit
                                        (>= max-x-coord right-limit))))
               for max-seen-row = 0 then (if outside
                                             max-seen-row
@@ -209,8 +213,7 @@
                              (< last-rely 0)
                              (and height-text-container
                                   (>= (+ last-rely bheight) height-text-container))
-                             (and (not model-text-wrap)
-                                  width-text-container
+                             (and width-text-container
                                   (>= (+ last-relx bwidth bwidth)
                                       (- width-text-container *editor-right-gutter*))))))
                    (return (list
