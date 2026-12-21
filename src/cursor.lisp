@@ -2,18 +2,9 @@
 
 (in-package #:basic-editor)
 
-(defparameter *cursor-goal-columns*
-  #+sbcl (make-hash-table :test #'eq :weakness :key)
-  #-sbcl (make-hash-table :test #'eq)
-  "Maps CURSOR instances to their preferred column across vertical moves.")
-
-(defun reset-cursor-goal-column (cursor)
-  "Clear any remembered vertical goal column for CURSOR."
-  (when cursor
-    (remhash cursor *cursor-goal-columns*)))
+(defparameter *goal-col* nil)
 
 (defun %row-content-length (row)
-  "Return the number of editable characters in ROW, excluding a trailing newline."
   (if row
       (max 0 (- (end row)
                 (home row)
@@ -37,7 +28,6 @@
       0))
 
 (defun %row-last-index-pos (row)
-  "Return the last valid character position within ROW, or (HOME ROW) if ROW is empty."
   (if (and row (> (end row) (home row)))
       (1- (end row))
       (if row (home row) 0)))
@@ -51,11 +41,6 @@
             for next-r = (gethash (1+ idx) data)
             when r
               do (cond
-                   ;; Skip this row when POSITION is strictly past the next
-                   ;; row's home, OR when it is exactly at the next row's home
-                   ;; and this row ends with a newline (logical boundary).
-                   ;; At a wrap boundary (no newline), POSITION stays on this
-                   ;; row at col = wrap-col.
                    ((and next-r
                          (or (> position (home next-r))
                              (and (= position (home next-r))
@@ -100,15 +85,19 @@
          (<= 0 col (max-col target-row)))))
 
 (defmethod move-cursor-to ((model basic-editor-model) row col)
-  (let ((target-row (nth-row (text-structure model) row)))
-    (when target-row
-      (reset-cursor-goal-column (cursor model))
-      (move-cursor-to-position model (+ col (home target-row))))))
+  (let* ((cur (cursor model))
+         (target-row (nth-row (text-structure model) row)))
+    (when (and cur target-row)
+      (let ((safe-col (max 0 (min col (%row-content-length target-row)))))
+        (setf *goal-col* nil
+              (row cur) (row target-row)
+              (col cur) safe-col
+              (text-position cur) (+ (home target-row) safe-col))))))
 
 (defmethod move-cursor-left ((model basic-editor-model))
   (let ((pos (text-position (cursor model))))
     (when (and pos (> pos 0))
-      (reset-cursor-goal-column (cursor model))
+      (setf *goal-col* nil)
       (move-cursor-to-position model (1- pos)))))
 
 (defmethod move-cursor-right ((model basic-editor-model))
@@ -116,32 +105,8 @@
          (len (length text))
          (pos (or (text-position (cursor model)) 0)))
     (when (< pos len)
-      (reset-cursor-goal-column (cursor model))
+      (setf *goal-col* nil)
       (move-cursor-to-position model (1+ pos)))))
-
-(defun %move-cursor-vertical (model direction)
-  "Move CURSOR one row :UP or :DOWN while preserving a goal column."
-  (let* ((ts (text-structure model))
-         (cur (cursor model))
-         (cur-row-num (and cur (row cur)))
-         (target-row-num (case direction
-                           (:up (and cur-row-num (1- cur-row-num)))
-                           (:down (and cur-row-num (1+ cur-row-num)))))
-         (target-row (and target-row-num (nth-row ts target-row-num))))
-    (when target-row
-      (let* ((goal-col (or (gethash cur *cursor-goal-columns*)
-                           (col cur)
-                           0))
-             (target-col (min goal-col (%row-content-length target-row)))
-             (target-pos (+ (home target-row) target-col)))
-        (setf (gethash cur *cursor-goal-columns*) goal-col)
-        (move-cursor-to-position model target-pos)
-        (unless (eql (row cur) target-row-num)
-          (setf (row cur) target-row-num
-                (col cur) target-col
-                (text-position cur) target-pos))))))
-
-(defparameter *goal-col* nil)
 
 (defun %step-row (model delta)
   (let* ((cur (cursor model))
@@ -150,10 +115,7 @@
          (target-row (nth-row ts target-row-num)))
     (when target-row
       (let* ((goal (or *goal-col* (col cur) 0))
-             (row-len (max 0 (- (end target-row)
-                                (home target-row)
-                                (if (ends-with-newline target-row) 1 0))))
-             (col (min goal row-len)))
+             (col (min goal (%row-content-length target-row))))
         (setf *goal-col* goal
               (row cur) target-row-num
               (col cur) col
@@ -173,7 +135,7 @@
          (prev-nl (and (plusp pos)
                        (position #\Newline text :end pos :from-end t)))
          (line-start (if prev-nl (1+ prev-nl) 0)))
-    (reset-cursor-goal-column (cursor model))
+    (setf *goal-col* nil)
     (move-cursor-to-position model line-start)))
 
 (defmethod move-cursor-end ((model basic-editor-model) ignored)
@@ -184,15 +146,15 @@
                           len)))
          (next-nl (position #\Newline text :start pos))
          (line-end (or next-nl len)))
-    (reset-cursor-goal-column (cursor model))
+    (setf *goal-col* nil)
     (move-cursor-to-position model line-end)))
 
 (defmethod move-cursor-first-line-home ((model basic-editor-model))
-  (reset-cursor-goal-column (cursor model))
+  (setf *goal-col* nil)
   (move-cursor-to-position model 0))
 
 (defmethod move-cursor-last-line-end ((model basic-editor-model))
   (let ((last (last-row (text-structure model))))
     (when last
-      (reset-cursor-goal-column (cursor model))
+      (setf *goal-col* nil)
       (move-cursor-to-position model (%row-last-index-pos last)))))
