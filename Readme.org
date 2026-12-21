@@ -29,6 +29,8 @@ sudo apt install libgtk-4-dev libgirepository-2.0-dev gobject-introspection libg
   discard-confirmation prompt on New, Open, and Quit.
 - Wrapping: =:wrap= (soft wrap at the window width) and =:trim= (no wrap).
   Toggle with Alt-w.
+- In =:trim= mode, long lines scroll with the caret while keeping a small
+  context margin; =:wrap= mode stays anchored at the left edge.
 
 * Key bindings
 
@@ -105,8 +107,6 @@ and does not need a GTK display.
 
 * Known limitations
 
-- There is no horizontal scroll-follow: moving the caret right on a long line
-  does not scroll =first-column= automatically (Ctrl-f scrolls manually).
 - Tab characters are drawn as ordinary one-character glyphs, not expanded to
   tab stops.
 - Wrap mode =:trim= still uses the wrapped row structure for caret movement;

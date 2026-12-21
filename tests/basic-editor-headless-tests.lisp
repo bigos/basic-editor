@@ -231,6 +231,8 @@ namestring, and delete it on exit."
       (setf (be::world model) world)
       (be::new-file model)
       (be::open-file (cons :selected (%file-uri fname)))
+      (setf (be::text-wrap model) :trim)
+      (be::reload-text-structure model)
       (be::adding-children model)
 
       (is (= 710 (be::width experimental-window)))
@@ -289,6 +291,8 @@ namestring, and delete it on exit."
   "long single line moves cursor with Ctrl+f/Ctrl+b and scrolls once past viewport edge"
   (with-fixture prepare-text ((file-single-line-long-fname))
     (process-event experimental-window :resize '(710 250))
+    (setf (be::text-wrap model) :trim)
+    (be::reload-text-structure model)
     (is (= 0 (be::first-line (be::view-port model))))
     (is (= 0 (be::first-column (be::view-port model))))
     (is (plusp (length loaded-text)))
@@ -305,6 +309,24 @@ namestring, and delete it on exit."
     (let ((pos-before (be::text-position (be::cursor model))))
       (%send-ctrl experimental-window "b" 56)
       (is (= (1- pos-before) (be::text-position (be::cursor model)))))))
+
+(test trim-mode-horizontal-scroll-keeps-cursor-context
+  "horizontal scrolling keeps a small context margin around the cursor."
+  (with-fixture prepare-text ((file-single-line-long-fname))
+    (setf (be::text-wrap model) :trim)
+    (be::reload-text-structure model)
+    (let* ((vp (be::view-port model))
+           (visible-cols (be::%visible-cols-estimate model))
+           (margin (min 3 (floor visible-cols 4))))
+      (be::move-cursor-to-position model (- visible-cols margin))
+      (be::%ensure-cursor-visible model vp)
+      (is (= 1 (be::first-column vp)))
+      (is (= (- visible-cols margin 1)
+             (- (be::col (be::cursor model)) (be::first-column vp))))
+
+      (be::move-cursor-to-position model (1- (+ (be::first-column vp) margin)))
+      (be::%ensure-cursor-visible model vp)
+      (is (= 0 (be::first-column vp))))))
 
 (in-suite basic-editor-suite)
 

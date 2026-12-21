@@ -95,12 +95,16 @@
     (%ensure-cursor-row-visible model vp)
     (let* ((cur-col (max 0 (or (col (cursor model)) 0)))
            (fc (max 0 (or (first-column vp) 0)))
-           (vis (max 1 (%visible-cols-estimate model))))
+           (vis (max 1 (%visible-cols-estimate model)))
+           (scroll-margin (if (eq (text-wrap model) :trim)
+                              (min 3 (floor vis 4))
+                              0)))
       (cond
-        ((< cur-col fc)
-         (setf (first-column vp) cur-col))
-        ((>= cur-col (+ fc vis))
-         (setf (first-column vp) (max 0 (- cur-col (1- vis)))))))))
+        ((< cur-col (+ fc scroll-margin))
+         (setf (first-column vp) (max 0 (- cur-col scroll-margin))))
+        ((>= cur-col (+ fc vis (- scroll-margin)))
+         (setf (first-column vp)
+               (max 0 (+ cur-col (- vis) scroll-margin 1))))))))
 
 (defun %normalize-mods (mods)
   (remove-duplicates
