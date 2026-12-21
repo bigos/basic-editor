@@ -42,6 +42,7 @@
   (print-object-inner obj stream))
 
 ;;; ============================================================================
+(declaim (ftype (function (basic-editor-model &optional t) *) %ensure-cursor-visible))
 
 (defun %text->string (text)
   (cond

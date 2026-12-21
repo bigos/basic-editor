@@ -16,6 +16,9 @@
 (defparameter *editor-last-char-width* 10)
 (defparameter *editor-last-char-height* 18.0d0)
 
+(declaim (ftype (function (&optional basic-editor-model) string)
+                format-status-line))
+
 (defun %editor-char-metrics (&optional (font-size *editor-font-size*))
   "Return (values char-width char-height) for the editor's monospace sample."
   (let* ((sample *editor-metric-sample*)
