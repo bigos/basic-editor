@@ -100,7 +100,7 @@
 (defun %wrap-now-p (model-text-wrap last-char col wrap-column)
   (or (eql last-char #\Newline)
       (and model-text-wrap
-           (>= (1+ col) wrap-column))))
+           (>= col wrap-column))))
 
 (defun calculate-chars (model width-text-container height-text-container)
   (assert (typep model 'basic-editor-model))
