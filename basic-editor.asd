@@ -43,6 +43,7 @@
                   (:static-file "three_lines.txt")))
                (:file "packages")
                (:file "basic-editor-headless-tests")
+               (:file "basic-editor-known-bugs-tests")   ; <- new
                (:file "basic-editor-gui-tests"))
   :perform (test-op (op c)
             (unless (uiop:symbol-call :basic-editor-test '#:run-suite)
