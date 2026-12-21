@@ -84,17 +84,13 @@
   (eq (text-wrap model) :wrap))
 
 (defun %effective-wrap-column (model width-text-container bwidth wrap-column)
-  (let ((base-col (max 1 (or wrap-column 80))))
-    (if (and width-text-container
-             bwidth
-             (> bwidth 0))
-        (let* ((usable-w (max bwidth
-                              (- width-text-container
-                                 *editor-margin-horizontal*
-                                 *editor-right-gutter*)))
-               (fit-cols (max 1 (floor usable-w (max 1 (1+ bwidth))))))
-          (min base-col fit-cols))
-        base-col)))
+  (declare (ignore model width-text-container bwidth))
+  (max 1 (or wrap-column 80)))
+
+(defun %wrap-now-p (model-text-wrap last-char col wrap-column)
+  (or (eql last-char #\Newline)
+      (and model-text-wrap
+           (>= (1+ col) wrap-column))))
 
 (defun calculate-chars (model width-text-container height-text-container)
   (assert (typep model 'basic-editor-model))
@@ -129,14 +125,10 @@
               for trim-col = 0 then (if (eql last-char #\Newline)
                                         0
                                         (1+ trim-col))
-              for row = 0 then (if (or (eql last-char #\Newline)
-                                       (and model-text-wrap
-                                            (>= col wrap-column)))
+              for row = 0 then (if (%wrap-now-p model-text-wrap last-char col wrap-column)
                                    (1+ row)
                                    row)
-              for col = 0 then (if (or (eql last-char #\Newline)
-                                       (and model-text-wrap
-                                            (>= col wrap-column)))
+              for col = 0 then (if (%wrap-now-p model-text-wrap last-char col wrap-column)
                                    0
                                    (1+ col))
               for pos = 0 then (1+ pos)
@@ -240,7 +232,6 @@
                                                           :row nil
                                                           :col nil
                                                           :pos nil))))))))))))
-
 
 (defun %sync-cursor-row-col-from-layout (model cursor-row-col)
   (let ((cur (and model (cursor model))))
