@@ -1032,7 +1032,7 @@ collapsing the selection when the anchor is already at position 0."
         (is (equal '(11 . 16) (be::selection-range model)))
         (be::search-end model)
         (be::search-begin model)
-        (is (string= "" (be::%search-query model))))))
+        (is (string= "" (be::%search-query model)))))
 
 (test shift-return-and-shift-f3-search-backward
       "Shifted Return and F3 reverse search even though GTK supplies a Shift modifier."
@@ -1051,4 +1051,4 @@ collapsing the selection when the anchor is already at position 0."
         (be::search-begin model)
         (be::search-append model "alpha")
         (%send-key experimental-window "" "F3" 65472 '(:SHIFT))
-        (is (equal '(11 . 16) (be::selection-range model))))))
+        (is (equal '(11 . 16) (be::selection-range model)))))
