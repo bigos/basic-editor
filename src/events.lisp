@@ -142,11 +142,13 @@
   (if (and container-width
            char-width
            (> char-width 0))
-      (let ((cols-in-container (floor (/ container-width char-width)))
-            (margin-cols (case (text-wrap model)
-                           (:trim 2)
-                           (:wrap 3)
-                           (t 3))))
+      (let* ((cell-width (1+ char-width))
+             (usable-width (- container-width *editor-right-gutter*))
+             (cols-in-container (floor (/ usable-width cell-width)))
+             (margin-cols (case (text-wrap model)
+                            (:trim 2)
+                            (:wrap 3)
+                            (t 3))))
         (max 1 (- cols-in-container margin-cols)))
       80))
 
