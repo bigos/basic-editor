@@ -164,15 +164,18 @@
 (defun format-status-line (&optional (model *basic-editor-model*))
   (if (null model)
       "[No Name]  L1:C1"
-      (let* ((dirty-mark (if (modified-p model) "*" " "))
-             (fname (%status-filename model))
-             (cur (and (slot-boundp model 'cursor) (cursor model)))
-             (line (1+ (or (and cur (row cur)) 0)))
-             (col (1+ (or (and cur (col cur)) 0)))
-             (wrap (and (slot-boundp model 'text-wrap) (text-wrap model))))
-        (if wrap
-            (format nil "~A~A  L~D:C~D  [~A]" dirty-mark fname line col wrap)
-            (format nil "~A~A  L~D:C~D" dirty-mark fname line col)))))
+      (let* ((st (%search-state model)))
+        (if (and st (getf st :active-p))
+            (format nil "Find: ~A" (or (getf st :query) ""))
+            (let* ((dirty-mark (if (modified-p model) "*" " "))
+                   (fname (%status-filename model))
+                   (cur (and (slot-boundp model 'cursor) (cursor model)))
+                   (line (1+ (or (and cur (row cur)) 0)))
+                   (col (1+ (or (and cur (col cur)) 0)))
+                   (wrap (and (slot-boundp model 'text-wrap) (text-wrap model))))
+              (if wrap
+                  (format nil "~A~A  L~D:C~D  [~A]" dirty-mark fname line col wrap)
+                  (format nil "~A~A  L~D:C~D" dirty-mark fname line col)))))))
 
 (defun format-window-title (&optional (model *basic-editor-model*))
   (let* ((dirty (and model (modified-p model)))
@@ -585,3 +588,147 @@ insertion with a single undo snapshot and a single text-structure reload."
                                     nil
                                     :delete-start cur-pos
                                     :delete-end (1+ cur-pos))))))))
+
+;;; =========================== find ============================================
+
+(defun %search-state (model)
+  "Return the model's search-state plist, or NIL."
+  (and model (slot-boundp model 'search-state) (search-state model)))
+
+(defun %set-search-state (model state)
+  (when model
+    (setf (search-state model) state)))
+
+(defun %search-query (model)
+  (getf (%search-state model) :query))
+
+(defun %search-active-p (model)
+  (getf (%search-state model) :active-p))
+
+(defun %ensure-search-state (model)
+  (or (%search-state model)
+      (let ((st (list :query "" :origin (or (text-position (cursor model)) 0)
+                      :last-match nil :active-p nil)))
+        (%set-search-state model st)
+        st)))
+
+(defun %find-next-position (text query start)
+  "Return the start position of the next occurrence of QUERY at or after START,
+or NIL. If START is past the last match, wraps to 0."
+  (when (and (stringp query) (plusp (length query)) (stringp text))
+    (let* ((len (length text))
+           (qlen (length query))
+           (start (max 0 (min start len)))
+           (pos (search query text :start2 start)))
+      (or pos
+          (when (plusp start)
+            (search query text :start2 0))))))
+
+(defun %find-prev-position (text query start)
+  "Return the start position of the previous occurrence of QUERY strictly before
+START, wrapping to the last match if none."
+  (when (and (stringp query) (plusp (length query)) (stringp text))
+    (let* ((len (length text))
+           (qlen (length query))
+           (limit (max 0 (min (1- start) (- len qlen))))
+           (pos (search query text :start2 0 :end2 (min len (+ limit qlen)))))
+      ;; Search backwards by scanning all occurrences up to LIMIT.
+      (let ((best nil)
+            (scan 0))
+        (loop while (<= scan limit)
+              for hit = (search query text :start2 scan :end2 (min len (+ limit qlen)))
+              while hit
+              do (setf best hit)
+                 (setf scan (1+ hit)))
+        (or best
+            (when (and (plusp len) (>= len qlen))
+              (let ((scan 0) (last nil))
+                (loop for hit = (search query text :start2 scan)
+                      while hit
+                      do (setf last hit)
+                         (setf scan (1+ hit)))
+                last)))))))
+
+(defun %select-match (model pos query)
+  "Select the occurrence of QUERY at POS (anchor=POS, cursor=POS+LEN)."
+  (when (and model pos query)
+    (setf (selection-anchor model) pos)
+    (move-cursor-to-position model (+ pos (length query)))
+    (setf *goal-col* nil)
+    (%ensure-cursor-visible model)))
+
+(defun search-begin (&optional (model *basic-editor-model*))
+  "Enter Find mode. Preserves the cursor position as the search origin."
+  (when (and model (cursor model))
+    (let* ((pos (or (text-position (cursor model)) 0))
+           (st (%ensure-search-state model)))
+      (setf (getf st :origin) pos
+            (getf st :active-p) t
+            (getf st :last-match) nil)
+      (%set-search-state model st)
+      t)))
+
+(defun search-end (&optional (model *basic-editor-model*))
+  "Leave Find mode, keeping the current query for F3 reuse."
+  (when model
+    (let ((st (%search-state model)))
+      (when st
+        (setf (getf st :active-p) nil)
+        (%set-search-state model st)))
+    t))
+
+(defun search-append (model str)
+  "Append STR to the current query while in Find mode."
+  (when (and model (stringp str))
+    (let ((st (%ensure-search-state model)))
+      (setf (getf st :active-p) t
+            (getf st :query) (concatenate 'string (or (getf st :query) "") str)
+            (getf st :last-match) nil)
+      (%set-search-state model st))))
+
+(defun search-backspace (model)
+  "Remove the last character of the current query."
+  (when model
+    (let* ((st (%ensure-search-state model))
+           (q (or (getf st :query) "")))
+      (setf (getf st :query) (if (plusp (length q)) (subseq q 0 (1- (length q))) "")
+            (getf st :last-match) nil)
+      (%set-search-state model st))))
+
+(defun search-next (&optional (model *basic-editor-model*))
+  "Jump to the next occurrence of the current query, wrapping around."
+  (when model
+    (let* ((st (%search-state model))
+           (query (getf st :query))
+           (text (%text->string (text model)))
+           (from (or (and st (getf st :last-match))
+                     (and (cursor model) (text-position (cursor model)))
+                     0)))
+      (when (and query (plusp (length query)))
+        (let* ((search-from (if st (if (getf st :last-match)
+                                       (1+ from)
+                                       from)
+                                from))
+               (pos (%find-next-position text query search-from)))
+          (when pos
+            (%select-match model pos query)
+            (setf (getf st :last-match) pos)
+            (%set-search-state model st)
+            t))))))
+
+(defun search-prev (&optional (model *basic-editor-model*))
+  "Jump to the previous occurrence of the current query, wrapping around."
+  (when model
+    (let* ((st (%search-state model))
+           (query (getf st :query))
+           (text (%text->string (text model)))
+           (from (or (and st (getf st :last-match))
+                     (and (cursor model) (text-position (cursor model)))
+                     0)))
+      (when (and query (plusp (length query)))
+        (let ((pos (%find-prev-position text query from)))
+          (when pos
+            (%select-match model pos query)
+            (setf (getf st :last-match) pos)
+            (%set-search-state model st)
+            t))))))
