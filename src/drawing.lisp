@@ -248,10 +248,10 @@
                (or (null (row cur)) (null (col cur))))
       (setf (row cur) (car cursor-row-col)
             (col cur) (cdr cursor-row-col)))))
+
 (defun %apply-layout-metrics (model layout)
   (let ((vp (view-port model)))
-    (setf (wrap-at-column model) (getf layout :wrap-column)
-          (all-lines-count model) (getf layout :all-lines-count)
+    (setf (all-lines-count model) (getf layout :all-lines-count)
           (seen-chars model) (getf layout :seen-chars))
     (when vp
       (setf (lines vp) (getf layout :lines)
