@@ -169,7 +169,7 @@
 
         ((match-key "j" '(:CTRL))
          (insert-character-at-cursor model (format nil "~%") nil)
-         (move-cursor-down model :ignored)
+         (move-cursor-down model)
          (move-cursor-home model)
          (%ensure-cursor-visible model vp))
 
@@ -322,7 +322,7 @@
 
         ((match-key "Down")
          (clear-selection model)
-         (move-cursor-down model :ignored)
+         (move-cursor-down model)
          (%ensure-cursor-visible model vp))
 
         ((match-key "Home")
@@ -352,7 +352,7 @@
 
         ((match-key "Down" '(:SHIFT))
          (ensure-selection-anchor model)
-         (move-cursor-down model :ignored)
+         (move-cursor-down model)
          (%ensure-cursor-visible model vp))
 
         ((match-key "Home" '(:SHIFT))

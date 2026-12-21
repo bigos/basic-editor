@@ -208,7 +208,10 @@
   "Build the row hash. In :WRAP mode, walk line-by-line and wrap at
 WRAP-AT-COLUMN into visual rows. In :TRIM mode, emit one row per logical
 line. HOME is the offset of a row's first char; END is one past its last char
-(including any terminating newline). Empty text yields one empty row."
+(including any terminating newline). Empty text yields one empty row.
+
+The per-row break decision is delegated to %WRAP-BREAK-P so that
+SAMPLE-TEXT-STATS and CALCULATE-CHARS agree on wrap boundaries."
   (let* ((text (%text->string (text model)))
          (wrap-p (eq (text-wrap model) :wrap))
          (wrap-col (max 1 (or (wrap-at-column model) 80)))
@@ -238,12 +241,17 @@ line. HOME is the offset of a row's first char; END is one past its last char
                      ((or (not wrap-p) (<= line-len wrap-col))
                       (emit pos row-end))
                      (t
-                      (loop for start from pos below line-end by wrap-col
-                            for last = (>= (+ start wrap-col) line-end)
-                            do (emit start
-                                     (if last
-                                         row-end
-                                         (+ start wrap-col))))))
+                      ;; Wrapping within the logical line; %WRAP-BREAK-P
+                      ;; decides whether the next character starts a new
+                      ;; visual row given the current column count.
+                      (let ((start pos))
+                        (loop while (< start line-end)
+                              for col-count from 0
+                              do (let* ((next-start (+ start wrap-col))
+                                        (last (>= next-start line-end)))
+                                   (emit start
+                                         (if last row-end next-start))
+                                   (setf start next-start))))))
                    (setf pos row-end)))
       lines-hash)))
 

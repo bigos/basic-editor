@@ -100,10 +100,20 @@
 (defun model-text-wrap (model)
   (eq (text-wrap model) :wrap))
 
-(defun %wrap-now-p (model-text-wrap last-char col wrap-column)
+(defun %wrap-break-p (model-text-wrap last-char col wrap-column)
+  "Single source of truth for whether the character following LAST-CHAR at
+column COL starts a new visual row.
+
+LAST-CHAR is the character that was just placed; COL is its column index
+(0-based) within the current visual row. A newline always ends the row;
+in wrap mode, a row also ends once COL reaches WRAP-COLUMN."
   (or (eql last-char #\Newline)
       (and model-text-wrap
            (>= (1+ col) wrap-column))))
+
+(defun %wrap-now-p (model-text-wrap last-char col wrap-column)
+  "Backward-compatible alias for %WRAP-BREAK-P."
+  (%wrap-break-p model-text-wrap last-char col wrap-column))
 
 (defun calculate-chars (model width-text-container height-text-container)
   (assert (typep model 'basic-editor-model))
@@ -135,10 +145,10 @@
               for trim-col = 0 then (if (eql last-char #\Newline)
                                         0
                                         (1+ trim-col))
-              for row = 0 then (if (%wrap-now-p model-text-wrap last-char col wrap-column)
+              for row = 0 then (if (%wrap-break-p model-text-wrap last-char col wrap-column)
                                    (1+ row)
                                    row)
-              for col = 0 then (if (%wrap-now-p model-text-wrap last-char col wrap-column)
+              for col = 0 then (if (%wrap-break-p model-text-wrap last-char col wrap-column)
                                    0
                                    (1+ col))
               for pos = 0 then (1+ pos)
