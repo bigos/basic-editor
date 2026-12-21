@@ -226,30 +226,31 @@ SAMPLE-TEXT-STATS and CALCULATE-CHARS agree on wrap boundaries."
                (incf row)))
       (if (zerop len)
           (emit 0 0)
-          (loop while (< pos len)
-                for nl = (position #\Newline text :start pos)
-                for line-end = (or nl len)
-                for row-end  = (if nl (1+ nl) len)
-                for line-len = (- line-end pos)
-                do (cond
-                     ((or (not wrap-p) (<= line-len wrap-col))
-                      (emit pos row-end))
-                     (t
-                      ;; Wrapping within the logical line; %WRAP-BREAK-P
-                      ;; decides whether the next character starts a new
-                      ;; visual row given the current column count.
-                      (let ((start pos))
-                        (loop while (< start line-end)
-                              for col-count from 0
-                              do (let* ((next-start (+ start wrap-col))
-                                        (last (>= next-start line-end)))
-                                   (emit start
-                                         (if last row-end next-start))
-                                   (setf start next-start))))))
-                   (setf pos row-end))
-          (when (and (plusp len)
-                     (char= #\Newline (char text (1- len))))
-            (emit len len)))
+          (progn
+            (loop while (< pos len)
+                  for nl = (position #\Newline text :start pos)
+                  for line-end = (or nl len)
+                  for row-end  = (if nl (1+ nl) len)
+                  for line-len = (- line-end pos)
+                  do (cond
+                       ((or (not wrap-p) (<= line-len wrap-col))
+                        (emit pos row-end))
+                       (t
+                        ;; Wrapping within the logical line; %WRAP-BREAK-P
+                        ;; decides whether the next character starts a new
+                        ;; visual row given the current column count.
+                        (let ((start pos))
+                          (loop while (< start line-end)
+                                for col-count from 0
+                                do (let* ((next-start (+ start wrap-col))
+                                          (last (>= next-start line-end)))
+                                     (emit start
+                                           (if last row-end next-start))
+                                     (setf start next-start))))))
+                  (setf pos row-end))
+            (when (and (plusp len)
+                       (char= #\Newline (char text (1- len))))
+              (emit len len))))
       lines-hash)))
 
 (defmethod reload-text-structure ((model basic-editor-model))
