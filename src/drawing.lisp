@@ -84,8 +84,18 @@
   (eq (text-wrap model) :wrap))
 
 (defun %effective-wrap-column (model width-text-container bwidth wrap-column)
-  (declare (ignore model width-text-container bwidth))
-  (max 1 (or wrap-column 80)))
+  (declare (ignore model))
+  (let ((base-col (max 1 (or wrap-column 80))))
+    (if (and width-text-container
+             bwidth
+             (> bwidth 0))
+        (let* ((usable-w (max bwidth
+                              (- width-text-container
+                                 *editor-margin-horizontal*
+                                 *editor-right-gutter*)))
+               (fit-cols (max 1 (floor usable-w (max 1 (1+ bwidth))))))
+          (min base-col fit-cols))
+        base-col)))
 
 (defun %wrap-now-p (model-text-wrap last-char col wrap-column)
   (or (eql last-char #\Newline)
