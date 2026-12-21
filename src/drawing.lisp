@@ -297,22 +297,6 @@ in wrap mode, a row also ends once COL reaches WRAP-COLUMN."
                     (list text-container))
       viewport-row)))
 
-(defun %logical-line-col-and-count (model)
-  (let* ((text (%text->string (text model)))
-         (len (length text))
-         (pos (max 0 (min (or (text-position (cursor model)) 0) len)))
-         (last-nl (position #\Newline text :end pos :from-end t))
-         (line-start (if last-nl (1+ last-nl) 0))
-         (line (1+ (count #\Newline text :end pos)))
-         (col (1+ (- pos line-start)))
-         (nl-count (count #\Newline text))
-         (ends-with-nl-p (and (plusp len)
-                              (char= #\Newline (char text (1- len)))))
-         (total-lines (if (zerop len)
-                          0
-                          (+ nl-count (if ends-with-nl-p 0 1)))))
-    (values line col total-lines)))
-
 (defun adding-children (model)
   (assert (typep model 'basic-editor-model))
   (let* ((world (world model))
@@ -334,16 +318,7 @@ in wrap mode, a row also ends once COL reaches WRAP-COLUMN."
                                     :height *editor-status-height*
                                     :color "white"
                                     :wrap 'truncate
-                                    :text (format nil
-                                                  "~A  Line ~D, column ~D - ~D lines~A~A"
-                                                  (%status-filename model)
-                                                  line
-                                                  col
-                                                  total-lines
-                                                  (if (eq (text-wrap model) :wrap)
-                                                      " [wrap]"
-                                                      " [trim]")
-                                                  (if (modified-p model) " *" ""))))))))
+                                    :text (format-status-line model)))))))
 
 (defmethod draw-window ((window basic-editor-window))
   (let ((damage-rects (gui-drawing:active-damage-rects-for-window window)))

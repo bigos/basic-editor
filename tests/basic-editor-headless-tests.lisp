@@ -999,3 +999,21 @@ collapsing the selection when the anchor is already at position 0."
       (dotimes (_ (+ max-col 10))
         (%send-ctrl experimental-window "f" 41))
       (is (<= (be::first-column (be::view-port model)) text-max-col)))))
+
+(test search-begin-append-next-and-end
+      "Find mode accumulates a query, selects the next match, and exits cleanly."
+      (with-fresh-editor (:width 710 :height 420)
+        (be::insert-string-at-cursor model "alpha beta alpha gamma")
+        (be::move-cursor-to-position model 0)
+        (be::search-begin model)
+        (is-true (be::%search-active-p model))
+        (be::search-append model "alpha")
+        (is (string= "alpha" (be::%search-query model)))
+        (is-true (be::search-next model))
+        (is (equal '(0 . 5) (be::selection-range model)))
+        (is-true (be::search-next model))
+        (is (equal '(11 . 16) (be::selection-range model)))
+        (is-true (be::search-next model)) ; wraps to first
+        (is (equal '(0 . 5) (be::selection-range model)))
+        (be::search-end model)
+        (is-false (be::%search-active-p model))))

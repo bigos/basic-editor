@@ -124,7 +124,32 @@
              (and (equal key-name name)
                   (%mods-equal-p mods mod-keys))))
     (let* ((model *basic-editor-model*)
-           (vp (and model (view-port model))))
+           (vp (and model (view-port model)))
+           (find-active (and model (%search-active-p model))))
+      ;; --- Find mode intercepts all keys while active ---
+      (when find-active
+        (cond
+          ((match-key "Escape")
+           (search-end model)
+           (%ensure-cursor-visible model vp)
+           (return-from handle-key-pressed nil))
+          ((match-key "Return")
+           (if (%mods-equal-p mods '(:shift))
+               (search-prev model)
+               (search-next model))
+           (%ensure-cursor-visible model vp)
+           (return-from handle-key-pressed nil))
+          ((match-key "BackSpace")
+           (search-backspace model)
+           (return-from handle-key-pressed nil))
+          ((or (equal entered "")
+               (%has-ctrl-or-alt-p mods))
+           (return-from handle-key-pressed nil))
+          (t
+           (search-append model entered)
+           (return-from handle-key-pressed nil))))
+
+      ;; --- Normal editing mode ---
       (cond
         ((match-key "F1")
          (key-handling-f1-help))
@@ -177,7 +202,7 @@
          (format t "keyboard selected new~%")
          (new-file model))
 
-        ((match-key "f" '(:ALT))
+        ((match-key "o" '(:ALT))
          (format t "keyboard selected open~%")
          (gui-window-gtk:present-file-open-dialog))
 
@@ -216,6 +241,17 @@
                           (max 0 (or (and (cursor model) (col (cursor model))) 0))))))
          (%ensure-cursor-visible model vp)
          (%refresh-view-after-scroll model))
+
+        ;; --- Find: Alt-F starts Find mode; F3 / Shift-F3 repeat ---
+        ((match-key "f" '(:ALT))
+         (format t "keyboard selected find~%")
+         (search-begin model))
+
+        ((match-key "F3")
+         (if (%mods-equal-p mods '(:shift))
+             (search-prev model)
+             (search-next model))
+         (%ensure-cursor-visible model vp))
 
         ((match-key "Home" '(:ALT))
          (format t "keyboard selected Alt Home~%")
