@@ -307,21 +307,19 @@ in wrap mode, a row also ends once COL reaches WRAP-COLUMN."
          (status-x (floor (/ *editor-horizontal-padding* 4)))
          (status-y (max 0 (- (or (and world (height world)) 400)
                               *editor-status-height*))))
-    (multiple-value-bind (line col total-lines)
-        (%logical-line-col-and-count model)
-      (add-children world
-                    (list
-                     (adding-children-viewport model world)
+    (add-children world
+                  (list
+                   (adding-children-viewport model world)
 
-                     (make-instance 'node-text
-                                    :coordinates-relative (make-coordinates-relative
-                                                           status-x
-                                                           status-y)
-                                    :width content-w
-                                    :height *editor-status-height*
-                                    :color "white"
-                                    :wrap 'truncate
-                                    :text (format-status-line model)))))))
+                   (make-instance 'node-text
+                                  :coordinates-relative (make-coordinates-relative
+                                                         status-x
+                                                         status-y)
+                                  :width content-w
+                                  :height *editor-status-height*
+                                  :color "white"
+                                  :wrap 'truncate
+                                  :text (format-status-line model))))))
 
 (defmethod draw-window ((window basic-editor-window))
   (let ((damage-rects (gui-drawing:active-damage-rects-for-window window)))

@@ -114,6 +114,12 @@
   (null (set-exclusive-or (%normalize-mods mods)
                           (%normalize-mods expected))))
 
+(defun %has-shift-p (mods)
+  (some (lambda (m)
+          (and (symbolp m)
+               (string-equal (symbol-name m) "SHIFT")))
+        mods))
+
 (defun %has-ctrl-or-alt-p (mods)
   (some (lambda (m) (member m '(:ctrl :alt)))
         (%normalize-mods mods)))
@@ -134,7 +140,7 @@
            (%ensure-cursor-visible model vp)
            (return-from handle-key-pressed nil))
           ((match-key "Return")
-           (if (%mods-equal-p mods '(:shift))
+           (if (%has-shift-p mods)
                (search-prev model)
                (search-next model))
            (%ensure-cursor-visible model vp)
@@ -248,7 +254,7 @@
          (search-begin model))
 
         ((match-key "F3")
-         (if (%mods-equal-p mods '(:shift))
+         (if (%has-shift-p mods)
              (search-prev model)
              (search-next model))
          (%ensure-cursor-visible model vp))

@@ -762,18 +762,18 @@ namestring, and delete it on exit."
       (is (null (be::current-file model))))))
 
 (test status-line-reflects-modified-p
-  "Status line appends * only when modified-p is non-nil."
-  (with-fresh-editor (:width 710 :height 420)
-    (setf (be::world model) (boxes:make-node-down 0 0 600 400 "#cccccc88"))
-    (be::adding-children model)
-    (let ((clean-status (be::text (second (boxes:children (be::world model))))))
-      (is (not (alexandria:ends-with-subseq " *" clean-status))))
+      "Status line starts with * only when modified-p is non-nil."
+      (with-fresh-editor (:width 710 :height 420)
+        (setf (be::world model) (boxes:make-node-down 0 0 600 400 "#cccccc88"))
+        (be::adding-children model)
+        (let ((clean-status (be::text (second (boxes:children (be::world model))))))
+          (is (not (alexandria:starts-with-subseq "*" clean-status))))
 
-    (%send-key experimental-window "x" "x" 120 nil)
-    (setf (boxes:children (be::world model)) nil)
-    (be::adding-children model)
-    (let ((dirty-status (be::text (second (boxes:children (be::world model))))))
-      (is (alexandria:ends-with-subseq " *" dirty-status)))))
+        (%send-key experimental-window "x" "x" 120 nil)
+        (setf (boxes:children (be::world model)) nil)
+        (be::adding-children model)
+        (let ((dirty-status (be::text (second (boxes:children (be::world model))))))
+          (is (alexandria:starts-with-subseq "*" dirty-status)))))
 
 (test menu-simple-actions-and-damage-queueing
   "Menu actions update model/selection and queue damage rects on the window (headless copy/cut/new)."
