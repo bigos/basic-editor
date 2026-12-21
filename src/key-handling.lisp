@@ -10,6 +10,12 @@
 (defparameter *log-key-presses* nil
   "When non-nil, append key press events to /tmp/basic-editor-log-key-presses.txt.")
 
+(defparameter *scroll-wheel-lines* 3
+  "Number of lines to scroll per vertical wheel step.")
+
+(defparameter *scroll-wheel-columns* 6
+  "Number of columns to scroll per horizontal wheel step in :TRIM mode.")
+
 (defun %log-key-press (entered key-name key-code mods)
   (when *log-key-presses*
     (alexandria:write-string-into-file
@@ -78,6 +84,36 @@
                                         width)
               maximize (max 0 (1- effective-width)))
         0)))
+
+(defun scroll-viewport-lines (model delta &key (refresh-p t))
+  "Scroll MODEL's viewport vertically by DELTA lines, clamped to [0, max-line].
+Returns T if FIRST-LINE changed, NIL otherwise."
+  (let ((vp (and model (view-port model))))
+    (when (and vp (integerp delta) (not (zerop delta)))
+      (let* ((old-fl (max 0 (or (first-line vp) 0)))
+             (max-fl (%max-scroll-line model))
+             (new-fl (max 0 (min max-fl (+ old-fl delta)))))
+        (unless (= new-fl old-fl)
+          (setf (first-line vp) new-fl)
+          (when refresh-p
+            (%refresh-view-after-scroll model))
+          t)))))
+
+(defun scroll-viewport-columns (model delta &key (refresh-p t))
+  "Scroll MODEL's viewport horizontally by DELTA columns in :TRIM mode.
+In :WRAP mode, clamps FIRST-COLUMN to 0. Returns T if FIRST-COLUMN changed."
+  (let ((vp (and model (view-port model))))
+    (when (and vp (integerp delta) (not (zerop delta)))
+      (let* ((old-fc (max 0 (or (first-column vp) 0)))
+             (max-fc (if (eq (text-wrap model) :wrap)
+                         0
+                         (%max-scroll-column model)))
+             (new-fc (max 0 (min max-fc (+ old-fc delta)))))
+        (unless (= new-fc old-fc)
+          (setf (first-column vp) new-fc)
+          (when refresh-p
+            (%refresh-view-after-scroll model))
+          t)))))
 
 (defun %ensure-cursor-row-visible (model &optional (vp (and model (view-port model))))
   (when (and vp model (cursor model) (row (cursor model)))
@@ -297,14 +333,10 @@
          (%ensure-cursor-visible model vp))
 
         ((and vp (match-key "p" '(:CTRL)))
-         (setf (first-line vp) (max 0 (1- (first-line vp))))
-         (%refresh-view-after-scroll model))
+         (scroll-viewport-lines model -1))
 
         ((and vp (match-key "n" '(:CTRL)))
-         (setf (first-line vp)
-               (min (%max-scroll-line model)
-                    (1+ (first-line vp))))
-         (%refresh-view-after-scroll model))
+         (scroll-viewport-lines model 1))
 
         ((and vp (or (match-key "Page_Up")
                      (match-key "Page Up")))

@@ -11,6 +11,17 @@
            (slot-value lisp-window 'model))
       *basic-editor-model*))
 
+(defun %parse-scroll-args (args)
+  "Normalize :SCROLL event ARGS into (values dx dy mods).
+Supports (dx dy), (dx dy mods), ((dx dy)), or ((dx dy mods))."
+  (let* ((payload (if (and (= (length args) 1) (listp (first args)))
+                      (first args)
+                      args))
+         (dx (and (consp payload) (numberp (first payload)) (first payload)))
+         (dy (and (consp payload) (numberp (second payload)) (second payload)))
+         (mods (and (consp payload) (third payload))))
+    (values (or dx 0) (or dy 0) mods)))
+
 (defun %box-damage-rect (box &optional (pad 4))
   "Return a normalized damage rect plist for BOX (with optional PAD), or NIL."
   (when (and box
@@ -215,7 +226,18 @@
          (declare (ignore x y))
          (gui-app:mouse-button-released button)))
       (:scroll
-       nil)
+       (when model
+         (multiple-value-bind (dx dy mods) (%parse-scroll-args args)
+           (let* ((shift-p (%has-shift-p mods))
+                  (eff-dx (if (and shift-p (zerop dx)) dy dx))
+                  (eff-dy (if shift-p 0 dy))
+                  (col-delta (round (* eff-dx *scroll-wheel-columns*)))
+                  (line-delta (round (* eff-dy *scroll-wheel-lines*)))
+                  (moved-col (scroll-viewport-columns model col-delta :refresh-p nil))
+                  (moved-line (scroll-viewport-lines model line-delta :refresh-p nil)))
+             (when (or moved-col moved-line)
+               (%refresh-view-after-scroll model)
+               (%note-editor-full-damage lisp-window model))))))
       (:resize
        (destructuring-bind ((w h)) args
          (unless (eq *environment* :testing)

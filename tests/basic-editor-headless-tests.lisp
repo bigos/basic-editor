@@ -328,6 +328,38 @@ namestring, and delete it on exit."
       (be::%ensure-cursor-visible model vp)
       (is (= 0 (be::first-column vp))))))
 
+(test mouse-wheel-scrolling
+  "Mouse wheel :scroll scrolls vertically, clamps at bounds, supports Shift+wheel in :trim, and queues damage."
+  (with-fresh-editor (:width 710 :height 420)
+    (let ((vp (be::view-port model)))
+      (be::insert-string-at-cursor
+       model
+       (format nil "~{~A~%~}"
+               (loop for i from 0 below 20
+                     collect (format nil "line ~D ~A" i (make-string 90 :initial-element #\x)))))
+      (setf (be::text-wrap model) :trim)
+      (be::reload-text-structure model)
+      (gui-window:clear-damage experimental-window)
+
+      ;; Scroll down by 1 wheel notch
+      (process-event experimental-window :scroll '(0 1))
+      (is (= (* 1 be::*scroll-wheel-lines*) (be::first-line vp)))
+      (is-true (gui-window:has-pending-damage-p experimental-window))
+
+      ;; Scroll up past 0 clamps at 0
+      (process-event experimental-window :scroll '(0 -10))
+      (is (= 0 (be::first-line vp)))
+
+      ;; Shift+wheel scrolls horizontally in :trim mode
+      (process-event experimental-window :scroll '(0 1 (:shift)))
+      (is (= (* 1 be::*scroll-wheel-columns*) (be::first-column vp)))
+
+      ;; :wrap mode keeps first-column at 0
+      (setf (be::text-wrap model) :wrap)
+      (be::reload-text-structure model)
+      (process-event experimental-window :scroll '(1 0))
+      (is (= 0 (be::first-column vp))))))
+
 (in-suite basic-editor-suite)
 
 (test all-example-texts-exist
