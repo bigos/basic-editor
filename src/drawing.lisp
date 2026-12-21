@@ -103,20 +103,19 @@
 (defun model-text-wrap (model)
   (eq (text-wrap model) :wrap))
 
-(defun %wrap-break-p (model-text-wrap last-char col wrap-column)
-  "Single source of truth for whether the character following LAST-CHAR at
-column COL starts a new visual row.
+(defun %wrap-break-p (model-text-wrap last-char next-char col wrap-column)
+  "Single source of truth for whether NEXT-CHAR, the character about to be
+placed after LAST-CHAR, starts a new visual row.
 
 LAST-CHAR is the character that was just placed; COL is its column index
-(0-based) within the current visual row. A newline always ends the row;
-in wrap mode, a row also ends once COL reaches WRAP-COLUMN."
+(0-based) within the current visual row. A newline always ends the row. In
+wrap mode a row also ends once COL reaches WRAP-COLUMN, except when NEXT-CHAR
+is itself a newline: the newline stays on the full row, exactly as
+SAMPLE-TEXT-STATS lays it out, instead of getting a row of its own."
   (or (eql last-char #\Newline)
       (and model-text-wrap
+           (not (eql next-char #\Newline))
            (>= (1+ col) wrap-column))))
-
-(defun %wrap-now-p (model-text-wrap last-char col wrap-column)
-  "Backward-compatible alias for %WRAP-BREAK-P."
-  (%wrap-break-p model-text-wrap last-char col wrap-column))
 
 (defun calculate-chars (model width-text-container height-text-container)
   (assert (typep model 'basic-editor-model))
@@ -148,10 +147,10 @@ in wrap mode, a row also ends once COL reaches WRAP-COLUMN."
               for trim-col = 0 then (if (eql last-char #\Newline)
                                         0
                                         (1+ trim-col))
-              for row = 0 then (if (%wrap-break-p model-text-wrap last-char col wrap-column)
+              for row = 0 then (if (%wrap-break-p model-text-wrap last-char c col wrap-column)
                                    (1+ row)
                                    row)
-              for col = 0 then (if (%wrap-break-p model-text-wrap last-char col wrap-column)
+              for col = 0 then (if (%wrap-break-p model-text-wrap last-char c col wrap-column)
                                    0
                                    (1+ col))
               for pos = 0 then (1+ pos)
