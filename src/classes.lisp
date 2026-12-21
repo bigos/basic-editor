@@ -68,4 +68,6 @@
    (wrap-at-column :std 80
                    :documentation "Column threshold when wrapping text.")
    (selection-anchor :std nil
-                     :documentation "Start offset of active selection, or NIL.")))
+                     :documentation "Start offset of active selection, or NIL.")
+   (search-state :std nil
+                 :documentation "Active Find state plist: :query, :origin, :last-match, :active-p, or NIL.")))
